@@ -12,6 +12,13 @@ dist
 dist-ssr
 *.local
 
+# Environment & deployment files
+.env
+.env.*
+!.env.example
+.vercel
+.playwright-mcp
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
