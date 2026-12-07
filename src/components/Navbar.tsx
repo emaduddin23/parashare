@@ -104,6 +104,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span className="hidden sm:inline">
                   {lang === 'bn' ? 'আমার প্রোফাইল' : 'My Profile'}
                 </span>
+                {actionRequiredCount > 0 && (
+                  <span className="rounded-full bg-rose-600 px-1.5 py-0.2 text-[10px] font-extrabold text-white">
+                    {actionRequiredCount}
+                  </span>
+                )}
                 <ChevronDown className="h-3.5 w-3.5 text-slate-500" />
               </button>
 
@@ -124,12 +129,24 @@ export const Navbar: React.FC<NavbarProps> = ({
                     type="button"
                     onClick={() => {
                       setProfileMenuOpen(false);
+                      if (activeTab !== 'panel') triggerLoader(220);
                       onSelectTab('panel');
                     }}
-                    className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    className={`mt-1 flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold ${
+                      activeTab === 'panel'
+                        ? 'bg-emerald-50 text-emerald-800'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
                   >
-                    <LayoutDashboard className="h-3.5 w-3.5 text-emerald-600" />
-                    {lang === 'bn' ? 'আমার প্যানেল' : 'My Panel'}
+                    <span className="flex items-center gap-2">
+                      <LayoutDashboard className="h-3.5 w-3.5 text-emerald-600" />
+                      {lang === 'bn' ? 'আমার প্যানেল' : 'My Panel'}
+                    </span>
+                    {actionRequiredCount > 0 && (
+                      <span className="rounded-full bg-rose-600 px-1.5 py-0.2 text-[10px] font-extrabold text-white">
+                        {actionRequiredCount}
+                      </span>
+                    )}
                   </button>
 
                   <button
@@ -211,9 +228,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           {(
             [
               ['borrow', t.tabBorrow, HandHeart],
-              ...(isAuthenticated
-                ? [['panel', lang === 'bn' ? 'আমার প্যানেল' : 'My Panel', LayoutDashboard] as const]
-                : []),
               ['repair', t.tabRepair, Wrench],
               ['needs', t.tabRequests, Search],
               ['impact', t.tabImpact, Leaf],
@@ -237,17 +251,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <Icon className="h-3.5 w-3.5" />
               {label}
-              {key === 'panel' && actionRequiredCount > 0 && (
-                <span
-                  className={`ml-0.5 rounded-full px-1.5 py-0.2 text-[10px] font-extrabold ${
-                    activeTab === key
-                      ? 'bg-white text-emerald-700'
-                      : 'bg-rose-600 text-white'
-                  }`}
-                >
-                  {actionRequiredCount}
-                </span>
-              )}
             </button>
           ))}
         </nav>

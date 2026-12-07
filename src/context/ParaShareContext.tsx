@@ -74,7 +74,7 @@ interface ParaShareContextValue {
   triggerLoader: (ms?: number) => void;
   notify: (msg: string) => void;
   loginUser: (userId: string) => void;
-  registerUser: (newUser: UserProfile) => void;
+  registerUser: (newUser: UserProfile, autoLogin?: boolean) => void;
   updateProfile: (updates: {
     name: string;
     phone: string;
@@ -106,6 +106,7 @@ interface ParaShareContextValue {
   reportNonReturn: (reqId: string) => void;
   bookRepair: (repairer: Repairer, issue: string, preferredSlot: string) => void;
   addNeed: (post: NeedPost) => void;
+  updateNeed: (updated: NeedPost) => void;
   fulfillNeed: (needId: string) => void;
   adminToggleBlacklist: (userId: string) => void;
   adminPromoteTier: (userId: string) => void;
@@ -194,17 +195,27 @@ export const ParaShareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setIsAuthenticated(true);
     setShowAuthModal(false);
     const u = users.find((x) => x.id === userId);
-    if (u) notify(`Welcome back, ${u.name}!`);
+    if (u) {
+      notify(
+        lang === 'bn' ? `স্বাগতম, ${u.name}!` : `Welcome back, ${u.name}!`
+      );
+    }
   };
 
-  const registerUser = (newUser: UserProfile) => {
+  const registerUser = (newUser: UserProfile, autoLogin = true) => {
     triggerLoader(300);
     setUsers((prev) => [...prev, newUser]);
-    setActiveUserId(newUser.id);
-    setIsAuthenticated(true);
-    setShowAuthModal(false);
+    if (autoLogin) {
+      setActiveUserId(newUser.id);
+      setIsAuthenticated(true);
+      setShowAuthModal(false);
+    }
     void syncToNotion('create_user', newUser as unknown as Record<string, unknown>);
-    notify(`Verified & registered as Tier 1 Neighbor in ${newUser.neighborhood}!`);
+    notify(
+      lang === 'bn'
+        ? `✓ ${newUser.neighborhood} এলাকায় টিয়ার ১ প্রতিবেশী হিসেবে ভেরিফাই ও রেজিস্টার সম্পন্ন হয়েছে!`
+        : `Verified & registered as Tier 1 Neighbor in ${newUser.neighborhood}!`
+    );
   };
 
   const requireAuth = (action: () => void) => {
@@ -277,7 +288,11 @@ export const ParaShareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setRequests(INITIAL_REQUESTS);
     setRepairBookings(INITIAL_REPAIR_BOOKINGS);
     setNeeds(INITIAL_NEEDS);
-    notify('Demo data restored to initial state.');
+    notify(
+      lang === 'bn'
+        ? 'ডেমো ডেটা প্রাথমিক অবস্থায় ফিরিয়ে আনা হয়েছে।'
+        : 'Demo data restored to initial state.'
+    );
   };
 
   const addItem = (newItem: ShareItem) => {
@@ -352,7 +367,11 @@ export const ParaShareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       type: 'borrow_request',
       smsEnabled: smsAlertsEnabled,
     });
-    notify(`Borrow request sent for "${target.title}"!`);
+    notify(
+      lang === 'bn'
+        ? `✓ "${target.title}" ধার নেওয়ার অনুরোধ পাঠানো হয়েছে!`
+        : `Borrow request sent for "${target.title}"!`
+    );
   };
 
   const approveRequest = (reqId: string) => {
@@ -373,7 +392,11 @@ export const ParaShareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         smsEnabled: smsAlertsEnabled,
       });
     }
-    notify('Request approved! 4-Digit Handover OTP is ready.');
+    notify(
+      lang === 'bn'
+        ? '✓ অনুরোধ অনুমোদিত হয়েছে! ৪-ডিজিটের হ্যান্ডওভার OTP প্রস্তুত।'
+        : 'Request approved! 4-Digit Handover OTP is ready.'
+    );
   };
 
   const verifyHandoverOtp = (
@@ -391,7 +414,11 @@ export const ParaShareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setItems((prev) =>
       prev.map((it) => (it.id === req.itemId ? { ...it, status: 'borrowed' } : it))
     );
-    notify(`Handover OTP verified! "${req.itemTitle}" is now Borrowed.`);
+    notify(
+      lang === 'bn'
+        ? `✓ হ্যান্ডওভার OTP যাচাই সম্পন্ন! "${req.itemTitle}" এখন ধার দেওয়া অবস্থায় আছে।`
+        : `Handover OTP verified! "${req.itemTitle}" is now Borrowed.`
+    );
     return true;
   };
 
@@ -409,22 +436,43 @@ export const ParaShareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       )
     );
     setUsers((prev) =>
-      prev.map((u) =>
-        u.id === req.borrowerId
-          ? {
-              ...u,
-              trustScore: Math.min(100, u.trustScore + 2),
-              onTimeReturns: u.onTimeReturns + 1,
-              totalBorrows: u.totalBorrows + 1,
-            }
-          : u
-      )
+      prev.map((u) => {
+        if (u.id !== req.borrowerId) return u;
+        const nextTrust = Math.min(100, u.trustScore + 2);
+        const nextReturns = u.onTimeReturns + 1;
+        let nextTier = u.tier;
+        let nextLimit = u.maxBorrowValueBdt;
+        if (nextReturns >= 3 && u.nidVerified && nextTier < 2) {
+          nextTier = 2;
+          nextLimit = Math.max(nextLimit, 10000);
+        }
+        if (nextTrust >= 90 && nextTier < 3) {
+          nextTier = 3;
+          nextLimit = Math.max(nextLimit, 50000);
+        }
+        return {
+          ...u,
+          trustScore: nextTrust,
+          onTimeReturns: nextReturns,
+          totalBorrows: u.totalBorrows + 1,
+          tier: nextTier,
+          maxBorrowValueBdt: nextLimit,
+        };
+      })
     );
-    notify(`Safe return confirmed! Deposit ৳${req.depositHeldBdt} refunded & Trust Score boosted.`);
+    notify(
+      lang === 'bn'
+        ? `✓ নিরাপদ ফেরত নিশ্চিত হয়েছে! জামানত ৳${req.depositHeldBdt} ফেরত দেওয়া হয়েছে ও ট্রাস্ট স্কোর বেড়েছে।`
+        : `Safe return confirmed! Deposit ৳${req.depositHeldBdt} refunded & Trust Score boosted.`
+    );
   };
 
   const sendReminder = (req: BorrowRequest) => {
-    notify(`Overdue reminder sent to ${req.borrowerName} for "${req.itemTitle}".`);
+    notify(
+      lang === 'bn'
+        ? `"${req.itemTitle}"-এর মেয়াদ শেষ হওয়ায় ${req.borrowerName}-কে রিমাইন্ডার পাঠানো হয়েছে।`
+        : `Overdue reminder sent to ${req.borrowerName} for "${req.itemTitle}".`
+    );
   };
 
   const reportNonReturn = (reqId: string) => {
@@ -442,7 +490,11 @@ export const ParaShareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           : u
       )
     );
-    notify(`Dispute filed! ${req.borrowerName} flagged & deposit ৳${req.depositHeldBdt} claimed.`);
+    notify(
+      lang === 'bn'
+        ? `অভিযোগ দায়ের হয়েছে! ${req.borrowerName}-কে ফ্ল্যাগ করা হয়েছে ও ৳${req.depositHeldBdt} জামানত দাবি করা হয়েছে।`
+        : `Dispute filed! ${req.borrowerName} flagged & deposit ৳${req.depositHeldBdt} claimed.`
+    );
   };
 
   const bookRepair = (repairer: Repairer, issue: string, preferredSlot: string) => {
@@ -450,6 +502,7 @@ export const ParaShareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       id: `rb-${Date.now()}`,
       repairerId: repairer.id,
       repairerName: repairer.name,
+      requesterId: activeUser.id,
       requesterName: activeUser.name,
       issue,
       preferredSlot,
@@ -457,13 +510,30 @@ export const ParaShareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       createdAt: 'Just now',
     };
     setRepairBookings((prev) => [booking, ...prev]);
-    notify(`Repair booked with ${repairer.name} (${preferredSlot}).`);
+    notify(
+      lang === 'bn'
+        ? `✓ ${repairer.name}-এর সাথে মেরামত বুক করা হয়েছে (${preferredSlot})।`
+        : `Repair booked with ${repairer.name} (${preferredSlot}).`
+    );
   };
 
   const addNeed = (post: NeedPost) => {
     setNeeds((prev) => [post, ...prev]);
     void syncToNotion('create_need', { ...post, type: 'Need Request' });
-    notify('Your neighborhood need has been posted!');
+    notify(
+      lang === 'bn'
+        ? '✓ আপনার প্রয়োজনের পোস্টটি পাড়া বোর্ডে প্রকাশ করা হয়েছে!'
+        : 'Your neighborhood need has been posted!'
+    );
+  };
+
+  const updateNeed = (updated: NeedPost) => {
+    setNeeds((prev) => prev.map((n) => (n.id === updated.id ? updated : n)));
+    notify(
+      lang === 'bn'
+        ? `✓ "${updated.title}"-এর তথ্য আপডেট করা হয়েছে!`
+        : `✓ Updated "${updated.title}" successfully!`
+    );
   };
 
   const fulfillNeed = (needId: string) => {
@@ -486,7 +556,11 @@ export const ParaShareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         smsEnabled: smsAlertsEnabled,
       });
     }
-    notify('Thank you! Neighbor notified that you can lend this item.');
+    notify(
+      lang === 'bn'
+        ? '✓ ধন্যবাদ! প্রতিবেশীকে জানানো হয়েছে যে আপনি জিনিসটি ধার দিতে পারবেন।'
+        : 'Thank you! Neighbor notified that you can lend this item.'
+    );
   };
 
   const sendTestMobileAlert = async () => {
@@ -511,7 +585,11 @@ export const ParaShareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setUsers((prev) =>
       prev.map((u) => (u.id === userId ? { ...u, isBlacklisted: !u.isBlacklisted } : u))
     );
-    notify('Updated neighbor blacklist status.');
+    notify(
+      lang === 'bn'
+        ? 'প্রতিবেশীর ব্ল্যাকলিস্ট অবস্থা আপডেট করা হয়েছে।'
+        : 'Updated neighbor blacklist status.'
+    );
   };
 
   const adminPromoteTier = (userId: string) => {
@@ -529,7 +607,11 @@ export const ParaShareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         };
       })
     );
-    notify('Neighbor verified & promoted to next Trust Tier!');
+    notify(
+      lang === 'bn'
+        ? '✓ প্রতিবেশী ভেরিফাইড হয়ে পরবর্তী ট্রাস্ট টিয়ারে উন্নীত হয়েছেন!'
+        : 'Neighbor verified & promoted to next Trust Tier!'
+    );
   };
 
   const adminResolveDispute = (reqId: string, action: 'return' | 'blacklist') => {
@@ -539,7 +621,11 @@ export const ParaShareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const adminDeleteItem = (itemId: string) => {
     setItems((prev) => prev.filter((it) => it.id !== itemId));
-    notify('Listing removed by Community Admin.');
+    notify(
+      lang === 'bn'
+        ? 'কমিউনিটি অ্যাডমিন লিস্টিংটি সরিয়ে দিয়েছেন।'
+        : 'Listing removed by Community Admin.'
+    );
   };
 
   return (
@@ -582,6 +668,7 @@ export const ParaShareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         reportNonReturn,
         bookRepair,
         addNeed,
+        updateNeed,
         fulfillNeed,
         adminToggleBlacklist,
         adminPromoteTier,

@@ -31,6 +31,7 @@ export interface UserProfile {
   lon?: number;
   flatAddress: string;
   phone: string;
+  password?: string;
   phoneVerified?: boolean;
   phoneChangeCount?: number;
   email?: string;
@@ -121,6 +122,7 @@ export interface RepairBooking {
   id: string;
   repairerId: string;
   repairerName: string;
+  requesterId?: string;
   requesterName: string;
   issue: string;
   preferredSlot: string;
@@ -141,5 +143,6 @@ export interface NeedPost {
   urgency: 'urgent' | 'normal';
   status: 'open' | 'fulfilled';
   fulfilledBy?: string;
+  imageUrl?: string;
   createdAt: string;
 }

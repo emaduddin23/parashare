@@ -601,6 +601,27 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               </span>
             </div>
 
+            {/* Short Tier 2 & Tier 3 Upgrade Guide */}
+            <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-[11px] text-indigo-950">
+              <p className="font-bold text-indigo-900">
+                {lang === 'bn' ? 'কিভাবে টিয়ার ২ ও ৩ হবেন?' : 'How to unlock Tier 2 & Tier 3?'}
+              </p>
+              <ul className="mt-1.5 space-y-1 text-indigo-900/90">
+                <li>
+                  • <strong>{lang === 'bn' ? 'টিয়ার ২ (৳১০,০০০ সীমা):' : 'Tier 2 (৳10,000 limit):'}</strong>{' '}
+                  {lang === 'bn'
+                    ? 'NID ও ফোন ভেরিফিকেশন + ছোট জিনিস ৩+ বার সময়মতো ফেরত দিন।'
+                    : 'Verify NID & phone + complete 3+ on-time returns on smaller items.'}
+                </li>
+                <li>
+                  • <strong>{lang === 'bn' ? 'টিয়ার ৩ (৳৫০,০০০+ ও জামানত ছাড়):' : 'Tier 3 (৳50,000+ & Zero-Deposit):'}</strong>{' '}
+                  {lang === 'bn'
+                    ? 'সময়মতো ফেরত ও শেয়ারিংয়ের মাধ্যমে ট্রাস্ট স্কোর ৯০+ করুন।'
+                    : 'Reach Trust Score 90+ through on-time returns & neighbor vouches.'}
+                </li>
+              </ul>
+            </div>
+
             <div className="mt-5 flex items-center justify-end gap-2">
               <button
                 type="button"

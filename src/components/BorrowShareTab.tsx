@@ -233,6 +233,7 @@ export const BorrowShareTab: React.FC<BorrowShareTabProps> = ({
           return (
             <article
               key={item.id}
+              id={`item-card-${item.id}`}
               onClick={() => setDetailEntry({ item, distanceKm, isExactArea })}
               className="hc-card smooth-card flex cursor-pointer flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs hover:border-emerald-200 hover:shadow-md"
             >
@@ -295,7 +296,15 @@ export const BorrowShareTab: React.FC<BorrowShareTabProps> = ({
                           : 'bg-amber-100 text-amber-800'
                     }`}
                   >
-                    {item.status}
+                    {lang === 'bn'
+                      ? item.status === 'available'
+                        ? 'পাওয়া যাচ্ছে'
+                        : item.status === 'reserved'
+                          ? 'অনুমোদনের অপেক্ষায়'
+                          : item.status === 'borrowed'
+                            ? 'ধার দেওয়া'
+                            : 'মেয়াদোত্তীর্ণ'
+                      : item.status}
                   </span>
                 </div>
 
@@ -359,10 +368,22 @@ export const BorrowShareTab: React.FC<BorrowShareTabProps> = ({
                       <Lock className="h-3.5 w-3.5" />
                       {t.lockedAntiTheft}
                     </>
+                  ) : item.status === 'reserved' ? (
+                    lang === 'bn' ? (
+                      'অনুমোদনের অপেক্ষায় (বুকড)'
+                    ) : (
+                      'Pending Approval (Reserved)'
+                    )
+                  ) : item.status === 'borrowed' ? (
+                    lang === 'bn' ? (
+                      'বর্তমানে ধার দেওয়া আছে'
+                    ) : (
+                      'Currently Borrowed'
+                    )
                   ) : item.status === 'overdue' ? (
                     <>
                       <ShieldAlert className="h-3.5 w-3.5" />
-                      Overdue (See Handover Tab)
+                      {lang === 'bn' ? 'মেয়াদোত্তীর্ণ (প্যানেল দেখুন)' : 'Overdue (See Panel)'}
                     </>
                   ) : (
                     t.borrowNow

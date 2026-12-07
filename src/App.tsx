@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { AddItemModal } from './components/AddItemModal';
 import { AdminPanelTab } from './components/AdminPanelTab';
@@ -15,6 +15,25 @@ import { UserPanelTab } from './components/UserPanelTab';
 import { ParaShareProvider, useParaShare } from './context/ParaShareContext';
 import { INITIAL_REPAIRERS } from './data/demoData';
 import type { ShareItem } from './types';
+
+const TAB_PATHS: Record<TabKey, string> = {
+  borrow: '/',
+  panel: '/amar-panel',
+  repair: '/repair',
+  needs: '/needs',
+  impact: '/impact',
+  admin: '/admin',
+};
+
+function pathToTab(pathname: string, isAuth: boolean, isAdmin: boolean): TabKey {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  if (clean === '/amar-panel' || clean === '/panel') return isAuth ? 'panel' : 'borrow';
+  if (clean === '/admin') return isAuth && isAdmin ? 'admin' : 'borrow';
+  if (clean === '/repair') return 'repair';
+  if (clean === '/needs') return 'needs';
+  if (clean === '/impact') return 'impact';
+  return isAuth ? 'panel' : 'borrow';
+}
 
 function ParaShareShell() {
   const {
@@ -50,6 +69,7 @@ function ParaShareShell() {
     reportNonReturn,
     bookRepair,
     addNeed,
+    updateNeed,
     fulfillNeed,
     adminToggleBlacklist,
     adminPromoteTier,
@@ -57,7 +77,50 @@ function ParaShareShell() {
     adminDeleteItem,
   } = useParaShare();
 
-  const [activeTab, setActiveTab] = useState<TabKey>('borrow');
+  const [activeTab, setActiveTab] = useState<TabKey>(() =>
+    pathToTab(window.location.pathname, isAuthenticated, Boolean(activeUser.isAdmin))
+  );
+  const [prevAuth, setPrevAuth] = useState(isAuthenticated);
+
+  const navigateTab = (tab: TabKey, focusElementId?: string) => {
+    setActiveTab(tab);
+    const targetPath = TAB_PATHS[tab] ?? '/';
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState(null, '', targetPath);
+    }
+    if (focusElementId) {
+      window.setTimeout(() => {
+        const el = document.getElementById(focusElementId);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.classList.add('ring-2', 'ring-emerald-500', 'ring-offset-2');
+          window.setTimeout(() => {
+            el.classList.remove('ring-2', 'ring-emerald-500', 'ring-offset-2');
+          }, 2200);
+        }
+      }, 90);
+    }
+  };
+
+  if (prevAuth !== isAuthenticated) {
+    setPrevAuth(isAuthenticated);
+    const nextTab: TabKey = isAuthenticated ? 'panel' : 'borrow';
+    setActiveTab(nextTab);
+    const nextPath = TAB_PATHS[nextTab];
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState(null, '', nextPath);
+    }
+  }
+
+  useEffect(() => {
+    const onPopState = () => {
+      setActiveTab(
+        pathToTab(window.location.pathname, isAuthenticated, Boolean(activeUser.isAdmin))
+      );
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [isAuthenticated, activeUser.isAdmin]);
   const [borrowTarget, setBorrowTarget] = useState<ShareItem | null>(null);
   const [editingItem, setEditingItem] = useState<ShareItem | null>(null);
   const [showAddItem, setShowAddItem] = useState(false);
@@ -86,7 +149,7 @@ function ParaShareShell() {
 
       <Navbar
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={navigateTab}
         onOpenSmartMatch={() => setShowSmartMatch(true)}
         onOpenAddItem={() => requireAuth(() => setShowAddItem(true))}
         onOpenProfile={() => setShowProfile(true)}
@@ -95,7 +158,7 @@ function ParaShareShell() {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-2xl border border-emerald-500/40 bg-emerald-700 px-4 py-3 text-xs font-bold text-white shadow-2xl"
+          className="fixed top-5 right-5 z-[60] flex items-center gap-2 rounded-2xl border border-emerald-500/40 bg-emerald-700 px-4 py-3 text-xs font-bold text-white shadow-2xl"
         >
           {toast}
         </div>
@@ -129,8 +192,7 @@ function ParaShareShell() {
             onToggleSmsAlerts={() => setSmsAlertsEnabled((v) => !v)}
             onSendTestAlert={() => void sendTestMobileAlert()}
             onOpenProfile={() => setShowProfile(true)}
-            onOpenAddItem={() => setShowAddItem(true)}
-            onGoToTab={setActiveTab}
+            onGoToTab={navigateTab}
             onApproveRequest={(id) => requireAuth(() => approveRequest(id))}
             onVerifyHandoverOtp={(id, otp, cl) => {
               let ok = false;
@@ -164,6 +226,7 @@ function ParaShareShell() {
             isAuthenticated={isAuthenticated}
             lang={lang}
             onAddNeed={(post) => requireAuth(() => addNeed(post))}
+            onUpdateNeed={(post) => requireAuth(() => updateNeed(post))}
             onFulfillNeed={(id) => requireAuth(() => fulfillNeed(id))}
           />
         )}
@@ -257,8 +320,8 @@ function ParaShareShell() {
             loginUser(userId);
             setActiveTab('panel');
           }}
-          onRegisterUser={(newUser) => {
-            registerUser(newUser);
+          onRegisterUser={(newUser, autoLogin) => {
+            registerUser(newUser, autoLogin);
             setActiveTab('panel');
           }}
         />

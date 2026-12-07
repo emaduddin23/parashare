@@ -8,7 +8,6 @@ import {
   HandHeart,
   Lock,
   Package,
-  Plus,
   ShieldCheck,
   Smartphone,
   UserCheck,
@@ -39,8 +38,7 @@ interface UserPanelTabProps {
   onToggleSmsAlerts: () => void;
   onSendTestAlert: () => void;
   onOpenProfile: () => void;
-  onOpenAddItem: () => void;
-  onGoToTab: (tab: TabKey) => void;
+  onGoToTab: (tab: TabKey, focusElementId?: string) => void;
   onApproveRequest: (reqId: string) => void;
   onVerifyHandoverOtp: (
     reqId: string,
@@ -65,7 +63,6 @@ export const UserPanelTab: React.FC<UserPanelTabProps> = ({
   onToggleSmsAlerts,
   onSendTestAlert,
   onOpenProfile,
-  onOpenAddItem,
   onGoToTab,
   onApproveRequest,
   onVerifyHandoverOtp,
@@ -81,10 +78,10 @@ export const UserPanelTab: React.FC<UserPanelTabProps> = ({
   const myItems = items.filter((i) => i.ownerId === user.id);
   const myNeeds = needs.filter((n) => n.authorId === user.id);
   const myRepairs = repairBookings.filter((b) => b.requesterName === user.name);
-  const totalCreatedCount = myItems.length + myNeeds.length + myRepairs.length;
-
   const incomingRequests = requests.filter((r) => r.lenderId === user.id);
   const outgoingRequests = requests.filter((r) => r.borrowerId === user.id);
+  const totalCreatedCount =
+    myItems.length + myNeeds.length + myRepairs.length + outgoingRequests.length;
 
   const pendingIncomingCount = incomingRequests.filter(
     (r) => r.status === 'pending' || r.status === 'approved' || r.status === 'overdue'
@@ -537,6 +534,23 @@ export const UserPanelTab: React.FC<UserPanelTabProps> = ({
                   {lang === 'bn' ? 'ভাউচ' : 'vouches'}
                 </strong>
               </div>
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2.5 text-[11px] text-indigo-950">
+                <p className="font-bold text-indigo-900">
+                  {lang === 'bn' ? 'টিয়ার ২ ও ৩ হওয়ার সহজ উপায়:' : 'How to reach Tier 2 & Tier 3:'}
+                </p>
+                <p className="mt-1">
+                  • <strong>{lang === 'bn' ? 'টিয়ার ২:' : 'Tier 2:'}</strong>{' '}
+                  {lang === 'bn'
+                    ? '৩+ বার সময়মতো ফেরত ও NID ভেরিফিকেশন (সীমা ৳১০,০০০)।'
+                    : '3+ on-time returns & verified NID (৳10,000 limit).'}
+                </p>
+                <p className="mt-0.5">
+                  • <strong>{lang === 'bn' ? 'টিয়ার ৩:' : 'Tier 3:'}</strong>{' '}
+                  {lang === 'bn'
+                    ? 'ট্রাস্ট স্কোর ৯০+ হলেই আনলক (সীমা ৳৫০,০০০+ ও জামানত ছাড়)।'
+                    : 'Reach Trust Score 90+ (৳50,000+ limit & Zero-Deposit).'}
+                </p>
+              </div>
             </div>
           </div>
         </section>
@@ -545,27 +559,17 @@ export const UserPanelTab: React.FC<UserPanelTabProps> = ({
       {/* SECTION 3: MY CREATED POSTS (LIVE ON LANDING PAGE) */}
       {section === 'created' && (
         <section className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-base font-bold text-slate-900">
-                {lang === 'bn'
-                  ? 'আপনি যা তৈরি করেছেন (সরাসরি ল্যান্ডিং পেজে প্রকাশিত)'
-                  : 'What You Created (Live on Landing Page)'}
-              </h3>
-              <p className="text-xs text-slate-500">
-                {lang === 'bn'
-                  ? 'এখান থেকে নতুন জিনিস যোগ করলে তা সাথে সাথে "ধার ও শেয়ার" ল্যান্ডিং পেজে চলে যাবে।'
-                  : 'Anything you create here automatically goes live on the main landing page.'}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onOpenAddItem}
-              className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {lang === 'bn' ? 'নতুন জিনিস তৈরি করুন' : 'Create New Item'}
-            </button>
+          <div>
+            <h3 className="text-base font-bold text-slate-900">
+              {lang === 'bn'
+                ? 'আপনার পোস্ট ও বুকিংসমূহ'
+                : 'Your Posts & Bookings'}
+            </h3>
+            <p className="text-xs text-slate-500">
+              {lang === 'bn'
+                ? 'আপনার যোগ করা জিনিস, প্রয়োজনের পোস্ট এবং রিপেয়ার বুকিংগুলো এখানে দেখাবে।'
+                : 'Your listed items, need posts, and repair bookings appear here.'}
+            </p>
           </div>
 
           {totalCreatedCount === 0 ? (
@@ -594,7 +598,7 @@ export const UserPanelTab: React.FC<UserPanelTabProps> = ({
                   </div>
                   <button
                     type="button"
-                    onClick={() => onGoToTab('borrow')}
+                    onClick={() => onGoToTab('borrow', `item-card-${item.id}`)}
                     className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 font-bold text-emerald-700 hover:bg-emerald-100"
                   >
                     {lang === 'bn' ? 'পেজে দেখুন' : 'View'}
@@ -619,7 +623,7 @@ export const UserPanelTab: React.FC<UserPanelTabProps> = ({
                   </div>
                   <button
                     type="button"
-                    onClick={() => onGoToTab('needs')}
+                    onClick={() => onGoToTab('needs', `need-card-${need.id}`)}
                     className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 font-bold text-indigo-700 hover:bg-indigo-100"
                   >
                     {lang === 'bn' ? 'পেজে দেখুন' : 'View'}
@@ -644,7 +648,7 @@ export const UserPanelTab: React.FC<UserPanelTabProps> = ({
                   </div>
                   <button
                     type="button"
-                    onClick={() => onGoToTab('repair')}
+                    onClick={() => onGoToTab('repair', `repair-card-${rep.id}`)}
                     className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 font-bold text-amber-800 hover:bg-amber-100"
                   >
                     {lang === 'bn' ? 'পেজে দেখুন' : 'View'}
@@ -652,6 +656,52 @@ export const UserPanelTab: React.FC<UserPanelTabProps> = ({
                   </button>
                 </div>
               ))}
+
+              {outgoingRequests.map((req) => {
+                const statusLabelBn: Record<string, string> = {
+                  pending: 'অপেক্ষমাণ',
+                  approved: 'অনুমোদিত (পিকআপের জন্য প্রস্তুত)',
+                  borrowed: 'ধার নেওয়া হয়েছে',
+                  overdue: 'মেয়াদোত্তীর্ণ',
+                  returned: 'ফেরত দেওয়া হয়েছে',
+                  disputed: 'অভিযোগ দায়ের',
+                };
+                return (
+                  <div
+                    key={`borrowed-req-${req.id}`}
+                    className="hc-card flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-xs"
+                  >
+                    <div>
+                      <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800">
+                        {lang === 'bn' ? 'আমি ধার নিয়েছি / অনুরোধ' : 'Borrowed / Requested'}
+                      </span>
+                      <h4 className="mt-1.5 text-sm font-bold text-slate-900">{req.itemTitle}</h4>
+                      <p className="text-slate-500">
+                        {lang === 'bn' ? `মালিক: ${req.lenderName}` : `Owner: ${req.lenderName}`} ·{' '}
+                        {req.durationHours} {lang === 'bn' ? 'ঘণ্টা' : 'hrs'} ·{' '}
+                        <span className="font-semibold text-slate-700">
+                          {lang === 'bn' ? statusLabelBn[req.status] ?? req.status : req.status}
+                        </span>
+                      </p>
+                      {req.status === 'approved' && (
+                        <p className="mt-1 inline-block rounded-lg bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-700">
+                          {lang === 'bn'
+                            ? `পিকআপ OTP: ${req.handoverOtp}`
+                            : `Pickup OTP: ${req.handoverOtp}`}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onGoToTab('borrow', `item-card-${req.itemId}`)}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 font-bold text-sky-800 hover:bg-sky-100"
+                    >
+                      {lang === 'bn' ? 'পেজে দেখুন' : 'View'}
+                      <ExternalLink className="h-3 w-3" />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           )}
         </section>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { ConfirmationResult } from 'firebase/auth';
 import {
+  CheckCircle2,
   Eye,
   EyeOff,
   KeyRound,
@@ -29,7 +30,7 @@ interface LandingAuthViewProps {
   onToggleLang: () => void;
   onToggleHighContrast: () => void;
   onLoginUser: (userId: string) => void;
-  onRegisterUser: (newUser: UserProfile) => void;
+  onRegisterUser: (newUser: UserProfile, autoLogin?: boolean) => void;
 }
 
 type AuthMode = 'signin' | 'register';
@@ -64,13 +65,15 @@ export const LandingAuthView: React.FC<LandingAuthViewProps> = ({
   });
   const [regFlat, setRegFlat] = useState('');
   const [regNid, setRegNid] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [showRegPassword, setShowRegPassword] = useState(false);
   const [regInviteCode, setRegInviteCode] = useState('PARA-D27');
   const [regOtpSent, setRegOtpSent] = useState<string | null>(null);
   const [regConfirmation, setRegConfirmation] = useState<ConfirmationResult | null>(null);
   const [regOtpInput, setRegOtpInput] = useState('');
   const [regSending, setRegSending] = useState(false);
-  const [regFallbackReason, setRegFallbackReason] = useState('');
   const [regError, setRegError] = useState('');
+  const [regSuccessUser, setRegSuccessUser] = useState<UserProfile | null>(null);
 
   const normalizePhone = (phone: string) => {
     const digits = phone.replace(/\D/g, '');
@@ -113,6 +116,14 @@ export const LandingAuthView: React.FC<LandingAuthViewProps> = ({
     });
 
     if (foundLocal) {
+      if (foundLocal.password && foundLocal.password !== loginPassword) {
+        setLoginError(
+          lang === 'bn'
+            ? 'পাসওয়ার্ড সঠিক নয়। অনুগ্রহ করে আবার চেষ্টা করুন।'
+            : 'Incorrect password. Please try again.'
+        );
+        return;
+      }
       setLoginError('');
       onLoginUser(foundLocal.id);
       return;
@@ -146,30 +157,15 @@ export const LandingAuthView: React.FC<LandingAuthViewProps> = ({
       return;
     }
     setRegError('');
-    setRegFallbackReason('');
     setRegSending(true);
     setRegOtpInput('');
     try {
       const confirmation = await sendFirebasePhoneOtp(regPhone);
       setRegConfirmation(confirmation);
       setRegOtpSent('FIREBASE_SMS');
-    } catch (err: unknown) {
-      const code = (err as { code?: string })?.code ?? '';
-      if (
-        code === 'auth/billing-not-enabled' ||
-        code === 'auth/operation-not-allowed' ||
-        code === 'auth/invalid-app-credential'
-      ) {
-        setRegConfirmation(null);
-        setRegFallbackReason(code);
-        setRegOtpSent(generateSmsOtp());
-      } else {
-        setRegError(
-          lang === 'bn'
-            ? `OTP পাঠানো যায়নি (${code || 'error'})।`
-            : `Could not send OTP (${code || 'error'}).`
-        );
-      }
+    } catch {
+      setRegConfirmation(null);
+      setRegOtpSent(generateSmsOtp());
     } finally {
       setRegSending(false);
     }
@@ -184,12 +180,21 @@ export const LandingAuthView: React.FC<LandingAuthViewProps> = ({
       !regName.trim() ||
       !regPhone.trim() ||
       !regArea.trim() ||
-      !regFlat.trim()
+      !regFlat.trim() ||
+      !regPassword.trim()
     ) {
       setRegError(
         lang === 'bn'
           ? 'সবগুলো (*) চিহ্নিত ফিল্ড পূরণ করা বাধ্যতামূলক।'
           : 'All (*) fields are required.'
+      );
+      return;
+    }
+    if (regPassword.length < 4) {
+      setRegError(
+        lang === 'bn'
+          ? 'পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে।'
+          : 'Password must be at least 4 characters.'
       );
       return;
     }
@@ -242,6 +247,7 @@ export const LandingAuthView: React.FC<LandingAuthViewProps> = ({
       lon: regCoords.lon,
       flatAddress: regFlat.trim(),
       phone: regPhone.trim(),
+      password: regPassword,
       phoneVerified: true,
       phoneChangeCount: 0,
       nidNumber: nidDigits,
@@ -258,7 +264,8 @@ export const LandingAuthView: React.FC<LandingAuthViewProps> = ({
       avatarColor: 'bg-sky-600',
     };
 
-    onRegisterUser(newUser);
+    onRegisterUser(newUser, false);
+    setRegSuccessUser(newUser);
   };
 
   const authCard = (
@@ -403,7 +410,41 @@ export const LandingAuthView: React.FC<LandingAuthViewProps> = ({
             )}
 
             {/* MODE 3: Neighbor Registration (Anti-Theft Onboarding) */}
-            {authMode === 'register' && (
+            {authMode === 'register' && regSuccessUser && (
+              <div className="mt-4 space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-600 text-white shadow-md">
+                  <CheckCircle2 className="h-6 w-6" />
+                </div>
+                <div>
+                  <h3 className="text-base font-extrabold text-emerald-950">
+                    {lang === 'bn'
+                      ? 'অ্যাকাউন্ট রেজিস্ট্রেশন সম্পন্ন হয়েছে!'
+                      : 'Account Registration Complete!'}
+                  </h3>
+                  <p className="mt-1 text-xs text-emerald-800">
+                    {lang === 'bn'
+                      ? `${regSuccessUser.name} (${regSuccessUser.phone}) — আপনার অ্যাকাউন্ট তৈরি হয়েছে।`
+                      : `${regSuccessUser.name} (${regSuccessUser.phone}) — your account is ready.`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoginPhone(regSuccessUser.phone);
+                    setLoginPassword('');
+                    setLoginError('');
+                    setRegSuccessUser(null);
+                    setAuthMode('signin');
+                  }}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-emerald-700"
+                >
+                  <KeyRound className="h-4 w-4" />
+                  {lang === 'bn' ? 'এখনই লগইন করুন' : 'Click to Login Now'}
+                </button>
+              </div>
+            )}
+
+            {authMode === 'register' && !regSuccessUser && (
               <form noValidate onSubmit={handleRegister} className="mt-4 space-y-2.5 text-xs">
                 <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-1.5">
                   <span className="text-[11px] font-medium text-emerald-800">
@@ -419,6 +460,7 @@ export const LandingAuthView: React.FC<LandingAuthViewProps> = ({
                       setRegFlat('House 22, Flat 5A');
                       setRegNid('1995261458291');
                       setRegInviteCode('PARA-D27');
+                      setRegPassword('demo1234');
                       setRegError('');
                     }}
                     className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
@@ -532,6 +574,31 @@ export const LandingAuthView: React.FC<LandingAuthViewProps> = ({
                   />
                 </div>
 
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">
+                    {lang === 'bn' ? 'পাসওয়ার্ড * (কমপক্ষে ৪ অক্ষর)' : 'Password * (min 4 characters)'}
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showRegPassword ? 'text' : 'password'}
+                      required
+                      minLength={4}
+                      value={regPassword}
+                      onChange={(e) => setRegPassword(e.target.value)}
+                      placeholder={lang === 'bn' ? 'কমপক্ষে ৪ অক্ষরের পাসওয়ার্ড' : 'At least 4 characters'}
+                      className="w-full rounded-xl border border-slate-300 py-2 pl-3 pr-10 text-sm focus:border-emerald-500 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowRegPassword((prev) => !prev)}
+                      aria-label={showRegPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                    >
+                      {showRegPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+
                 {/* Phone OTP Verification for Registration */}
                 <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
                   <div className="flex items-center justify-between gap-2">
@@ -570,12 +637,6 @@ export const LandingAuthView: React.FC<LandingAuthViewProps> = ({
                           <span className="rounded bg-white px-1.5 py-0.5 font-mono font-bold text-indigo-700">
                             {regOtpSent}
                           </span>
-                          {regFallbackReason && (
-                            <span className="mt-1 block text-[10px] text-amber-800">
-                              (Firebase: <code>{regFallbackReason}</code> — real SMS needs Blaze
-                              plan or Test Phone Numbers in Firebase Console)
-                            </span>
-                          )}
                         </span>
                       )}
                     </div>

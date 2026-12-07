@@ -16,12 +16,16 @@ interface RepairHubTabProps {
 export const RepairHubTab: React.FC<RepairHubTabProps> = ({
   repairers,
   bookings,
+  user,
   isAuthenticated,
   onRequireAuth,
   lang,
   onBookRepair,
 }) => {
   const t = translations[lang];
+  const myBookings = bookings.filter((b) =>
+    b.requesterId ? b.requesterId === user.id : b.requesterName === user.name
+  );
   const [selectedRepairer, setSelectedRepairer] = useState<Repairer | null>(null);
   const [issue, setIssue] = useState('');
   const [slot, setSlot] = useState(
@@ -140,18 +144,19 @@ export const RepairHubTab: React.FC<RepairHubTabProps> = ({
         ))}
       </div>
 
-      {/* Recent Repair Bookings (Logged-in users only) */}
-      {isAuthenticated && (
+      {/* Recent Repair Bookings (Only bookings made by the current user) */}
+      {isAuthenticated && myBookings.length > 0 && (
         <div className="space-y-2.5">
           <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500">
             {lang === 'bn'
-              ? `সাম্প্রতিক রিপেয়ার বুকিং (${bookings.length})`
-              : `Recent Repair Bookings (${bookings.length})`}
+              ? `সাম্প্রতিক রিপেয়ার বুকিং (${myBookings.length})`
+              : `Recent Repair Bookings (${myBookings.length})`}
           </h3>
           <div className="grid gap-3 md:grid-cols-2">
-            {bookings.map((b) => (
+            {myBookings.map((b) => (
               <div
                 key={b.id}
+                id={`repair-card-${b.id}`}
                 className="hc-card flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 text-xs"
               >
                 <div>
