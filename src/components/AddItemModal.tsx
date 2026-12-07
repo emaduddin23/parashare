@@ -90,6 +90,14 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
       );
       return;
     }
+    if (!imageUrl) {
+      setError(
+        lang === 'bn'
+          ? 'জিনিসের একটি ছবি আপলোড করা বাধ্যতামূলক।'
+          : 'Please upload an item photo.'
+      );
+      return;
+    }
     setError('');
 
     const newItem: ShareItem = {
@@ -302,7 +310,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
 
           <div>
             <label className="mb-1 block font-semibold text-slate-700">
-              {lang === 'bn' ? 'জিনিসের ছবি আপলোড (ঐচ্ছিক)' : 'Item Photo (Optional)'}
+              {lang === 'bn' ? 'জিনিসের ছবি আপলোড *' : 'Item Photo *'}
             </label>
             {imageUrl ? (
               <div className="relative overflow-hidden rounded-xl border border-slate-200">
