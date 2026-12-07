@@ -163,7 +163,11 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g., Cordless Screwdriver / Steam Iron"
+              placeholder={
+                lang === 'bn'
+                  ? 'যেমন: ড্রিল মেশিন / স্টিম আয়রন'
+                  : 'e.g., Cordless Screwdriver / Steam Iron'
+              }
               className="w-full rounded-xl border border-slate-300 px-3 py-2 focus:border-emerald-500 focus:outline-none"
             />
           </div>
@@ -183,7 +187,9 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block font-semibold text-slate-700">Category</label>
+              <label className="mb-1 block font-semibold text-slate-700">
+                {lang === 'bn' ? 'ক্যাটাগরি' : 'Category'}
+              </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as ItemCategory)}
@@ -198,7 +204,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
             </div>
             <div>
               <label className="mb-1 block font-semibold text-slate-700">
-                Replacement Value (BDT) *
+                {lang === 'bn' ? 'বাজার মূল্য (টাকা) *' : 'Replacement Value (BDT) *'}
               </label>
               <input
                 type="number"
@@ -212,13 +218,15 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
           </div>
 
           <div>
-            <label className="mb-1 block font-semibold text-slate-700">Sharing Mode</label>
+            <label className="mb-1 block font-semibold text-slate-700">
+              {lang === 'bn' ? 'শেয়ারিং মোড' : 'Sharing Mode'}
+            </label>
             <div className="grid grid-cols-3 gap-2 text-xs">
               {(
                 [
-                  ['free', 'Free Share'],
-                  ['deposit_only', 'Free + Deposit'],
-                  ['micro_fee', 'Micro-Fee'],
+                  ['free', lang === 'bn' ? 'সম্পূর্ণ ফ্রি' : 'Free Share'],
+                  ['deposit_only', lang === 'bn' ? 'ফ্রি + জামানত' : 'Free + Deposit'],
+                  ['micro_fee', lang === 'bn' ? 'স্বল্প ভাড়া' : 'Micro-Fee'],
                 ] as const
               ).map(([mode, label]) => (
                 <button
@@ -241,7 +249,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
             {pricingMode !== 'free' && (
               <div>
                 <label className="mb-1 block font-semibold text-slate-700">
-                  Refundable Deposit (BDT)
+                  {lang === 'bn' ? 'ফেরতযোগ্য জামানত (টাকা)' : 'Refundable Deposit (BDT)'}
                 </label>
                 <input
                   type="number"
@@ -255,7 +263,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
             {pricingMode === 'micro_fee' && (
               <div>
                 <label className="mb-1 block font-semibold text-slate-700">
-                  Micro-Fee (BDT)
+                  {lang === 'bn' ? 'স্বল্প ভাড়া (টাকা)' : 'Micro-Fee (BDT)'}
                 </label>
                 <input
                   type="number"
@@ -270,30 +278,32 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block font-semibold text-slate-700">Max Duration</label>
+              <label className="mb-1 block font-semibold text-slate-700">
+                {lang === 'bn' ? 'সর্বোচ্চ সময়সীমা' : 'Max Duration'}
+              </label>
               <select
                 value={maxDurationHours}
                 onChange={(e) => setMaxDurationHours(Number(e.target.value))}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2"
               >
-                <option value={8}>8 Hours</option>
-                <option value={24}>24 Hours (1 Day)</option>
-                <option value={72}>3 Days</option>
-                <option value={168}>7 Days</option>
+                <option value={8}>{lang === 'bn' ? '৮ ঘণ্টা' : '8 Hours'}</option>
+                <option value={24}>{lang === 'bn' ? '২৪ ঘণ্টা (১ দিন)' : '24 Hours (1 Day)'}</option>
+                <option value={72}>{lang === 'bn' ? '৩ দিন' : '3 Days'}</option>
+                <option value={168}>{lang === 'bn' ? '৭ দিন' : '7 Days'}</option>
               </select>
             </div>
             <div>
               <label className="mb-1 block font-semibold text-slate-700">
-                Anti-Theft Min Tier
+                {lang === 'bn' ? 'ন্যূনতম Anti-Theft টিয়ার' : 'Anti-Theft Min Tier'}
               </label>
               <select
                 value={minRequiredTier}
                 onChange={(e) => setMinRequiredTier(Number(e.target.value) as TrustTier)}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2"
               >
-                <option value={1}>Tier 1 (All Verified)</option>
-                <option value={2}>Tier 2 (3+ Returns)</option>
-                <option value={3}>Tier 3 (Trusted 90+)</option>
+                <option value={1}>{lang === 'bn' ? 'টিয়ার ১ (সব ভেরিফায়েড)' : 'Tier 1 (All Verified)'}</option>
+                <option value={2}>{lang === 'bn' ? 'টিয়ার ২ (৩+ রিটার্ন)' : 'Tier 2 (3+ Returns)'}</option>
+                <option value={3}>{lang === 'bn' ? 'টিয়ার ৩ (বিশ্বস্ত ৯০+)' : 'Tier 3 (Trusted 90+)'}</option>
               </select>
             </div>
           </div>
@@ -305,7 +315,9 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
               onChange={(e) => setZeroDepositForTier3(e.target.checked)}
               className="rounded border-slate-300 text-emerald-600"
             />
-            Allow Zero-Deposit for Tier 3 Trusted Neighbors (Trust Score 90+)
+            {lang === 'bn'
+              ? 'টিয়ার ৩ বিশ্বস্ত প্রতিবেশীদের (স্কোর ৯০+) জন্য জামানত ছাড় দিন'
+              : 'Allow Zero-Deposit for Tier 3 Trusted Neighbors (Trust Score 90+)'}
           </label>
 
           <div>
@@ -346,14 +358,20 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
           </div>
 
           <div>
-            <label className="mb-1 block font-semibold text-slate-700">Description *</label>
+            <label className="mb-1 block font-semibold text-slate-700">
+              {lang === 'bn' ? 'বিবরণ *' : 'Description *'}
+            </label>
             <textarea
               rows={2}
               required
               minLength={5}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Condition, accessories included, pickup notes..."
+              placeholder={
+                lang === 'bn'
+                  ? 'জিনিসের অবস্থা, সাথে কী কী থাকছে, পিকআপ নোট...'
+                  : 'Condition, accessories included, pickup notes...'
+              }
               className="w-full rounded-xl border border-slate-300 px-3 py-2 focus:border-emerald-500 focus:outline-none"
             />
           </div>
@@ -366,13 +384,13 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
               onClick={onClose}
               className="rounded-xl border border-slate-200 px-4 py-2 font-medium text-slate-700"
             >
-              Cancel
+              {lang === 'bn' ? 'বাতিল' : 'Cancel'}
             </button>
             <button
               type="submit"
               className="rounded-xl bg-emerald-600 px-5 py-2 font-semibold text-white hover:bg-emerald-700"
             >
-              Publish Item
+              {lang === 'bn' ? 'জিনিস প্রকাশ করুন' : 'Publish Item'}
             </button>
           </div>
         </form>
