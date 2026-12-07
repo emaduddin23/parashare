@@ -1,13 +1,11 @@
 import React, { useState } from 'react';
 import type { ConfirmationResult } from 'firebase/auth';
 import {
-  ArrowRight,
   Eye,
   EyeOff,
   KeyRound,
   Languages,
   Leaf,
-  Lock,
   MapPin,
   Moon,
   ShieldCheck,
@@ -15,8 +13,10 @@ import {
   Sun,
   UserPlus,
   Wrench,
+  X,
 } from 'lucide-react';
 import { formatBdE164, sendFirebasePhoneOtp } from '../firebase';
+import { findNotionUserByPhone } from '../utils/notionSync';
 import { AreaAutocomplete } from './AreaAutocomplete';
 import type { Language, UserProfile } from '../types';
 
@@ -24,29 +24,34 @@ interface LandingAuthViewProps {
   users: UserProfile[];
   lang: Language;
   highContrast: boolean;
+  isModal?: boolean;
+  onClose?: () => void;
   onToggleLang: () => void;
   onToggleHighContrast: () => void;
   onLoginUser: (userId: string) => void;
   onRegisterUser: (newUser: UserProfile) => void;
 }
 
-type AuthMode = 'demo' | 'signin' | 'register';
+type AuthMode = 'signin' | 'register';
 
 export const LandingAuthView: React.FC<LandingAuthViewProps> = ({
   users,
   lang,
   highContrast,
+  isModal = false,
+  onClose,
   onToggleLang,
   onToggleHighContrast,
   onLoginUser,
   onRegisterUser,
 }) => {
-  const [authMode, setAuthMode] = useState<AuthMode>('demo');
+  const [authMode, setAuthMode] = useState<AuthMode>('signin');
 
   // Sign In state
   const [loginPhone, setLoginPhone] = useState('+880 1711-000111');
   const [loginPassword, setLoginPassword] = useState('demo1234');
   const [showPassword, setShowPassword] = useState(false);
+  const [loginChecking, setLoginChecking] = useState(false);
   const [loginError, setLoginError] = useState('');
 
   // Register state
@@ -76,7 +81,7 @@ export const LandingAuthView: React.FC<LandingAuthViewProps> = ({
 
   const generateSmsOtp = () => String(Math.floor(100000 + Math.random() * 900000));
 
-  const handleSignIn = (e: React.FormEvent) => {
+  const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!loginPhone.trim() || !loginPassword.trim()) {
       setLoginError(
@@ -86,10 +91,19 @@ export const LandingAuthView: React.FC<LandingAuthViewProps> = ({
       );
       return;
     }
+    if (loginPassword.length < 4) {
+      setLoginError(
+        lang === 'bn'
+          ? 'পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে।'
+          : 'Password must be at least 4 characters.'
+      );
+      return;
+    }
+
     const cleaned = loginPhone.trim().toLowerCase();
     const normInput = normalizePhone(cleaned);
 
-    const found = users.find((u) => {
+    const foundLocal = users.find((u) => {
       const normUserPhone = normalizePhone(u.phone);
       const phoneMatches = normInput.length >= 6 && normUserPhone === normInput;
       const nameMatches =
@@ -98,16 +112,28 @@ export const LandingAuthView: React.FC<LandingAuthViewProps> = ({
       return phoneMatches || nameMatches;
     });
 
-    if (!found || loginPassword.length < 4) {
-      setLoginError(
-        lang === 'bn'
-          ? 'সঠিক ফোন নম্বর ও পাসওয়ার্ড দিন (যেমন: 01711000111 বা +880 1711-000111 / demo1234)'
-          : 'User not found or invalid password. Try 01711000111 (or +880 1711-000111) with password demo1234.'
-      );
+    if (foundLocal) {
+      setLoginError('');
+      onLoginUser(foundLocal.id);
       return;
     }
-    setLoginError('');
-    onLoginUser(found.id);
+
+    // Verify phone number against Notion database
+    setLoginChecking(true);
+    const notionUser = await findNotionUserByPhone(loginPhone);
+    setLoginChecking(false);
+
+    if (notionUser) {
+      setLoginError('');
+      onRegisterUser(notionUser);
+      return;
+    }
+
+    setLoginError(
+      lang === 'bn'
+        ? 'Notion ডাটাবেজে এই ফোন নম্বরটি পাওয়া যায়নি। আগে রেজিস্টার করুন।'
+        : 'Phone number not found in Notion database. Please register first.'
+    );
   };
 
   const handleSendRegOtp = async () => {
@@ -216,6 +242,10 @@ export const LandingAuthView: React.FC<LandingAuthViewProps> = ({
       lon: regCoords.lon,
       flatAddress: regFlat.trim(),
       phone: regPhone.trim(),
+      phoneVerified: true,
+      phoneChangeCount: 0,
+      nidNumber: nidDigits,
+      inviteCode: regInviteCode.trim() || undefined,
       nidVerified: isValidNid,
       vouchedByCount: regInviteCode.trim() ? 1 : 0,
       trustScore: 70,
@@ -231,129 +261,32 @@ export const LandingAuthView: React.FC<LandingAuthViewProps> = ({
     onRegisterUser(newUser);
   };
 
-  return (
-    <div className={`min-h-screen ${highContrast ? 'dark-mode' : 'bg-slate-50 text-slate-900'}`}>
-      {/* Top Bar */}
-      <header className="hc-card border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white">
-              <Leaf className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="text-lg font-extrabold tracking-tight text-slate-900">
-                {lang === 'bn' ? 'পাড়াশেয়ার (ParaShare)' : 'ParaShare'}
-              </span>
-            </div>
+  const authCard = (
+    <div className="hc-card rounded-3xl border border-slate-200 bg-white p-6 shadow-xl">
+      {isModal && onClose && (
+        <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h2 className="text-base font-extrabold text-slate-900">
+              {lang === 'bn' ? 'সাইন ইন বা রেজিস্টার করুন' : 'Sign In or Register'}
+            </h2>
+            <p className="text-[11px] text-slate-500">
+              {lang === 'bn'
+                ? 'ধার নিতে, পোস্ট করতে বা বুকিং করতে লগইন প্রয়োজন'
+                : 'Login is required to borrow, post items, or book repairs'}
+            </p>
           </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onToggleLang}
-              className="hc-surface inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <Languages className="h-3.5 w-3.5 text-emerald-600" />
-              {lang === 'en' ? 'বাংলা' : 'EN'}
-            </button>
-            <button
-              type="button"
-              onClick={onToggleHighContrast}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
-                highContrast
-                  ? 'border-amber-400 bg-slate-800 text-amber-300'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              {highContrast ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-              {highContrast
-                ? lang === 'bn'
-                  ? 'লাইট মোড'
-                  : 'Light'
-                : lang === 'bn'
-                  ? 'ডার্ক মোড'
-                  : 'Dark'}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            aria-label="Close auth modal"
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
-      </header>
-
-      {/* Hero + Auth Split */}
-      <main className="mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 lg:grid-cols-12 lg:py-14">
-        {/* Left: Value Proposition */}
-        <section className="space-y-6 lg:col-span-7">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
-            <Sparkles className="h-3.5 w-3.5" />
-            {lang === 'bn'
-              ? 'এলাকাভিত্তিক শেয়ারিং, রিপেয়ার ও জিরো-ওয়েস্ট প্ল্যাটফর্ম'
-              : 'Hyper-Local Tool Sharing, Repair & Zero-Waste Hub'}
-          </div>
-
-          <h1 className="text-3xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-4xl">
-            {lang === 'bn'
-              ? 'প্রতিবেশীর কাছ থেকে নিরাপদে ধার নিন, মেরামত করুন, অপচয় কমান।'
-              : 'Borrow. Repair. Sustain — With Verified Neighbors.'}
-          </h1>
-
-          <p className="max-w-xl text-sm leading-relaxed text-slate-600 sm:text-base">
-            {lang === 'bn'
-              ? 'ড্রিল মেশিন, ল্যাডার বা হুইলচেয়ারের মতো জিনিস বছরে ১–২ বারের জন্য না কিনে আশেপাশের ভেরিফায়েড প্রতিবেশীর কাছ থেকে ধার নিন। সাথে থাকছে ৫-স্তরের Anti-Theft সুরক্ষা ও ৪-ডিজিট Handover OTP।'
-              : 'Stop buying rarely used tools and appliances. Borrow safely from your neighborhood & nearby areas, book trusted local fixers, and track CO2 & money saved — protected by our 5-layer Anti-Theft & Handover OTP system.'}
-          </p>
-
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="hc-card rounded-2xl border border-slate-200 bg-white p-4">
-              <MapPin className="h-5 w-5 text-emerald-600" />
-              <h2 className="mt-2 text-sm font-bold text-slate-900">
-                {lang === 'bn' ? 'এলাকা + আশেপাশে' : 'Area + Nearby'}
-              </h2>
-              <p className="mt-1 text-xs text-slate-500">
-                {lang === 'bn'
-                  ? 'নিজের এলাকা ও কাছাকাছি এলাকার জিনিস দূরত্বসহ দেখায়।'
-                  : 'Shows your block first, plus nearby areas sorted by km.'}
-              </p>
-            </div>
-            <div className="hc-card rounded-2xl border border-slate-200 bg-white p-4">
-              <ShieldCheck className="h-5 w-5 text-indigo-600" />
-              <h2 className="mt-2 text-sm font-bold text-slate-900">
-                {lang === 'bn' ? '৫-স্তরের Anti-Theft' : '5-Layer Anti-Theft'}
-              </h2>
-              <p className="mt-1 text-xs text-slate-500">
-                {lang === 'bn'
-                  ? 'NID, টিয়ার লিমিট, ডিপোজিট, OTP ও পার্মানেন্ট ব্ল্যাকলিস্ট।'
-                  : 'NID verify, Tier limits, Escrow deposit, OTP & Blacklist.'}
-              </p>
-            </div>
-            <div className="hc-card rounded-2xl border border-slate-200 bg-white p-4">
-              <Wrench className="h-5 w-5 text-amber-600" />
-              <h2 className="mt-2 text-sm font-bold text-slate-900">
-                {lang === 'bn' ? 'রিপেয়ার ও ইমপ্যাক্ট' : 'Repair & Impact'}
-              </h2>
-              <p className="mt-1 text-xs text-slate-500">
-                {lang === 'bn'
-                  ? 'লোকাল মিস্ত্রি বুকিং ও লাইভ টাকা/CO2 সাশ্রয় হিসাব।'
-                  : 'Verified local fixers & live BDT + CO2 savings tracker.'}
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Right: Auth / Demo Entry Card */}
-        <section className="lg:col-span-5">
-          <div className="hc-card rounded-3xl border border-slate-200 bg-white p-6 shadow-xl">
+      )}
             {/* Auth Mode Tabs */}
-            <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 text-xs font-bold">
-              <button
-                type="button"
-                onClick={() => setAuthMode('demo')}
-                className={`rounded-lg py-2 transition ${
-                  authMode === 'demo'
-                    ? 'bg-white text-emerald-700 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {lang === 'bn' ? 'ডেমো প্রবেশ' : 'Quick Demo'}
-              </button>
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 text-xs font-bold">
               <button
                 type="button"
                 onClick={() => setAuthMode('signin')}
@@ -378,51 +311,7 @@ export const LandingAuthView: React.FC<LandingAuthViewProps> = ({
               </button>
             </div>
 
-            {/* MODE 1: 1-Click Judge Demo Entry */}
-            {authMode === 'demo' && (
-              <div className="mt-5 space-y-3">
-                <p className="text-xs text-slate-600">
-                  {lang === 'bn'
-                    ? 'জাজ বা দ্রুত টেস্ট করার জন্য ১ ক্লিকেই যেকোনো প্রোফাইল দিয়ে অ্যাপে প্রবেশ করুন:'
-                    : 'For judges & quick testing — enter the app in 1 click with pre-loaded neighborhood data:'}
-                </p>
-
-                {users.slice(0, 3).map((u) => (
-                  <button
-                    key={u.id}
-                    type="button"
-                    onClick={() => onLoginUser(u.id)}
-                    className="hc-surface flex w-full items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-left transition hover:border-emerald-500 hover:bg-emerald-50/50"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span
-                        className={`flex h-10 w-10 items-center justify-center rounded-full font-bold text-white ${u.avatarColor}`}
-                      >
-                        {u.name[0]}
-                      </span>
-                      <div>
-                        <p className="text-sm font-bold text-slate-900">
-                          {lang === 'bn' ? u.nameBn : u.name}
-                        </p>
-                        <p className="text-[11px] text-slate-500">
-                          Tier {u.tier} · Trust {u.trustScore}/100 · Max ৳
-                          {u.maxBorrowValueBdt.toLocaleString()}
-                        </p>
-                      </div>
-                    </div>
-                    <ArrowRight className="h-4 w-4 text-emerald-600" />
-                  </button>
-                ))}
-
-                <div className="rounded-xl bg-amber-50 p-3 text-[11px] text-amber-900">
-                  <Lock className="mr-1 inline h-3.5 w-3.5 text-amber-600" />
-                  <strong>Tip:</strong> Try <em>Tier 1 (Rafiqul)</em> to see high-value items
-                  automatically locked by our Anti-Theft Guard!
-                </div>
-              </div>
-            )}
-
-            {/* MODE 2: Sign In */}
+            {/* MODE 1: Sign In */}
             {authMode === 'signin' && (
               <form noValidate onSubmit={handleSignIn} className="mt-5 space-y-3.5 text-sm">
                 <div>
@@ -466,22 +355,77 @@ export const LandingAuthView: React.FC<LandingAuthViewProps> = ({
 
                 <button
                   type="submit"
-                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
+                  disabled={loginChecking}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
                 >
                   <KeyRound className="h-4 w-4" />
-                  {lang === 'bn' ? 'সাইন ইন করুন' : 'Sign In to Neighborhood'}
+                  {loginChecking
+                    ? lang === 'bn'
+                      ? 'Notion-এ যাচাই হচ্ছে...'
+                      : 'Verifying in Notion...'
+                    : lang === 'bn'
+                      ? 'সাইন ইন করুন'
+                      : 'Sign In to Neighborhood'}
                 </button>
 
-                <p className="rounded-xl bg-slate-50 p-2.5 text-[11px] text-slate-500">
-                  Demo credentials: <code>+880 1711-000111</code> / <code>demo1234</code> (Tier 3)
-                  or <code>+880 1819-000222</code> / <code>demo1234</code> (Tier 1)
-                </p>
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-[11px] text-slate-600">
+                  <p className="mb-1.5 font-semibold text-slate-700">
+                    {lang === 'bn'
+                      ? 'টেস্ট করার জন্য ডামি ইউজার (ক্লিক করে ইনপুট বসান):'
+                      : 'Dummy Users for Testing (click to fill):'}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLoginPhone('+880 1711-000111');
+                        setLoginPassword('demo1234');
+                        setLoginError('');
+                      }}
+                      className="rounded-lg border border-emerald-200 bg-white px-2.5 py-1 font-semibold text-emerald-700 hover:bg-emerald-50"
+                    >
+                      {lang === 'bn' ? 'নুসরাত (+880 1711-000111)' : 'Nusrat (+880 1711-000111)'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLoginPhone('+880 1819-000222');
+                        setLoginPassword('demo1234');
+                        setLoginError('');
+                      }}
+                      className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1 font-semibold text-indigo-700 hover:bg-indigo-50"
+                    >
+                      {lang === 'bn' ? 'তানভীর (+880 1819-000222)' : 'Tanvir (+880 1819-000222)'}
+                    </button>
+                  </div>
+                </div>
               </form>
             )}
 
             {/* MODE 3: Neighbor Registration (Anti-Theft Onboarding) */}
             {authMode === 'register' && (
               <form noValidate onSubmit={handleRegister} className="mt-4 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-1.5">
+                  <span className="text-[11px] font-medium text-emerald-800">
+                    {lang === 'bn' ? 'দ্রুত টেস্ট করতে চান?' : 'Want to test quickly?'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRegName('Rafiqul Islam');
+                      setRegPhone('+880 1712-345678');
+                      setRegArea('Dhanmondi 27');
+                      setRegCoords({ lat: 23.7511, lon: 90.3736 });
+                      setRegFlat('House 22, Flat 5A');
+                      setRegNid('1995261458291');
+                      setRegInviteCode('PARA-D27');
+                      setRegError('');
+                    }}
+                    className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
+                  >
+                    {lang === 'bn' ? 'ডামি তথ্য বসান' : 'Fill Dummy Data'}
+                  </button>
+                </div>
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
                     <label className="mb-1 block font-semibold text-slate-700">
@@ -661,8 +605,129 @@ export const LandingAuthView: React.FC<LandingAuthViewProps> = ({
             )}
             {/* Invisible reCAPTCHA container for Firebase Phone Auth */}
             <div id="recaptcha-container" />
+    </div>
+  );
+
+  if (isModal) {
+    return (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+        role="dialog"
+        aria-modal="true"
+        onClick={onClose}
+      >
+        <div
+          className="max-h-[92vh] w-full max-w-md overflow-y-auto"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {authCard}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`min-h-screen ${highContrast ? 'dark-mode' : 'bg-slate-50 text-slate-900'}`}>
+      <header className="hc-card border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white">
+              <Leaf className="h-5 w-5" />
+            </div>
+            <div>
+              <span className="text-lg font-extrabold tracking-tight text-slate-900">
+                {lang === 'bn' ? 'পাড়াশেয়ার (ParaShare)' : 'ParaShare'}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onToggleLang}
+              className="hc-surface inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <Languages className="h-3.5 w-3.5 text-emerald-600" />
+              {lang === 'en' ? 'বাংলা' : 'EN'}
+            </button>
+            <button
+              type="button"
+              onClick={onToggleHighContrast}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
+                highContrast
+                  ? 'border-amber-400 bg-slate-800 text-amber-300'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              {highContrast ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+              {highContrast
+                ? lang === 'bn'
+                  ? 'লাইট মোড'
+                  : 'Light'
+                : lang === 'bn'
+                  ? 'ডার্ক মোড'
+                  : 'Dark'}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 lg:grid-cols-12 lg:py-14">
+        <section className="space-y-6 lg:col-span-7">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+            <Sparkles className="h-3.5 w-3.5" />
+            {lang === 'bn'
+              ? 'এলাকাভিত্তিক শেয়ারিং, রিপেয়ার ও জিরো-ওয়েস্ট প্ল্যাটফর্ম'
+              : 'Hyper-Local Tool Sharing, Repair & Zero-Waste Hub'}
+          </div>
+          <h1 className="text-3xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-4xl">
+            {lang === 'bn'
+              ? 'প্রতিবেশীর কাছ থেকে নিরাপদে ধার নিন, মেরামত করুন, অপচয় কমান।'
+              : 'Borrow. Repair. Sustain — With Verified Neighbors.'}
+          </h1>
+          <p className="max-w-xl text-sm leading-relaxed text-slate-600 sm:text-base">
+            {lang === 'bn'
+              ? 'ড্রিল মেশিন, ল্যাডার বা হুইলচেয়ারের মতো জিনিস বছরে ১–২ বারের জন্য না কিনে আশেপাশের ভেরিফায়েড প্রতিবেশীর কাছ থেকে ধার নিন। সাথে থাকছে ৫-স্তরের Anti-Theft সুরক্ষা ও ৪-ডিজিট Handover OTP।'
+              : 'Stop buying rarely used tools and appliances. Borrow safely from your neighborhood & nearby areas, book trusted local fixers, and track CO2 & money saved — protected by our 5-layer Anti-Theft & Handover OTP system.'}
+          </p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="hc-card rounded-2xl border border-slate-200 bg-white p-4">
+              <MapPin className="h-5 w-5 text-emerald-600" />
+              <h2 className="mt-2 text-sm font-bold text-slate-900">
+                {lang === 'bn' ? 'এলাকা + আশেপাশে' : 'Area + Nearby'}
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                {lang === 'bn'
+                  ? 'নিজের এলাকা ও কাছাকাছি এলাকার জিনিস দূরত্বসহ দেখায়।'
+                  : 'Shows your block first, plus nearby areas sorted by km.'}
+              </p>
+            </div>
+            <div className="hc-card rounded-2xl border border-slate-200 bg-white p-4">
+              <ShieldCheck className="h-5 w-5 text-indigo-600" />
+              <h2 className="mt-2 text-sm font-bold text-slate-900">
+                {lang === 'bn' ? '৫-স্তরের Anti-Theft' : '5-Layer Anti-Theft'}
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                {lang === 'bn'
+                  ? 'NID, টিয়ার লিমিট, ডিপোজিট, OTP ও পার্মানেন্ট ব্ল্যাকলিস্ট।'
+                  : 'NID verify, Tier limits, Escrow deposit, OTP & Blacklist.'}
+              </p>
+            </div>
+            <div className="hc-card rounded-2xl border border-slate-200 bg-white p-4">
+              <Wrench className="h-5 w-5 text-amber-600" />
+              <h2 className="mt-2 text-sm font-bold text-slate-900">
+                {lang === 'bn' ? 'রিপেয়ার ও ইমপ্যাক্ট' : 'Repair & Impact'}
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                {lang === 'bn'
+                  ? 'লোকাল মিস্ত্রি বুকিং ও লাইভ টাকা/CO2 সাশ্রয় হিসাব।'
+                  : 'Verified local fixers & live BDT + CO2 savings tracker.'}
+              </p>
+            </div>
           </div>
         </section>
+
+        <section className="lg:col-span-5">{authCard}</section>
       </main>
     </div>
   );

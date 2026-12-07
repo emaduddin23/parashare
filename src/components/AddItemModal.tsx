@@ -6,8 +6,10 @@ import type { ItemCategory, Language, PricingMode, ShareItem, TrustTier, UserPro
 interface AddItemModalProps {
   user: UserProfile;
   lang: Language;
+  initialItem?: ShareItem | null;
   onClose: () => void;
   onAdd: (item: ShareItem) => void;
+  onUpdate?: (item: ShareItem) => void;
 }
 
 const CATEGORIES: ItemCategory[] = [
@@ -19,23 +21,40 @@ const CATEGORIES: ItemCategory[] = [
   'Event Gear',
 ];
 
-export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose, onAdd }) => {
-  const [title, setTitle] = useState('');
-  const [category, setCategory] = useState<ItemCategory>('Tools');
-  const [description, setDescription] = useState('');
-  const [replacementValueBdt, setReplacementValueBdt] = useState(2500);
-  const [pricingMode, setPricingMode] = useState<PricingMode>('deposit_only');
-  const [depositBdt, setDepositBdt] = useState(500);
-  const [feeBdt, setFeeBdt] = useState(50);
-  const [maxDurationHours, setMaxDurationHours] = useState(24);
-  const [minRequiredTier, setMinRequiredTier] = useState<TrustTier>(2);
-  const [zeroDepositForTier3, setZeroDepositForTier3] = useState(true);
-  const [itemArea, setItemArea] = useState(user.neighborhood);
+export const AddItemModal: React.FC<AddItemModalProps> = ({
+  user,
+  lang,
+  initialItem = null,
+  onClose,
+  onAdd,
+  onUpdate,
+}) => {
+  const isEditing = Boolean(initialItem);
+  const [title, setTitle] = useState(initialItem?.title ?? '');
+  const [category, setCategory] = useState<ItemCategory>(initialItem?.category ?? 'Tools');
+  const [description, setDescription] = useState(initialItem?.description ?? '');
+  const [replacementValueBdt, setReplacementValueBdt] = useState(
+    initialItem?.replacementValueBdt ?? 2500
+  );
+  const [pricingMode, setPricingMode] = useState<PricingMode>(
+    initialItem?.pricingMode ?? 'deposit_only'
+  );
+  const [depositBdt, setDepositBdt] = useState(initialItem?.depositBdt ?? 500);
+  const [feeBdt, setFeeBdt] = useState(initialItem?.feeBdt ?? 50);
+  const [maxDurationHours, setMaxDurationHours] = useState(initialItem?.maxDurationHours ?? 24);
+  const [minRequiredTier, setMinRequiredTier] = useState<TrustTier>(
+    initialItem?.minRequiredTier ?? 2
+  );
+  const [zeroDepositForTier3, setZeroDepositForTier3] = useState(
+    initialItem?.zeroDepositForTier3 ?? true
+  );
+  const [itemArea, setItemArea] = useState(initialItem?.neighborhood ?? user.neighborhood);
   const [itemCoords, setItemCoords] = useState<{ lat?: number; lon?: number }>({
-    lat: user.lat ?? 23.7511,
-    lon: user.lon ?? 90.3736,
+    lat: initialItem?.lat ?? user.lat ?? 23.7511,
+    lon: initialItem?.lon ?? user.lon ?? 90.3736,
   });
-  const [imageUrl, setImageUrl] = useState<string | undefined>(undefined);
+  const [imageUrl, setImageUrl] = useState<string | undefined>(initialItem?.imageUrl);
+  const [compressedSizeKb, setCompressedSizeKb] = useState<number | null>(null);
   const [error, setError] = useState('');
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -46,16 +65,20 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
     reader.onload = () => {
       const img = new Image();
       img.onload = () => {
-        const maxWidth = 640;
-        const scale = Math.min(1, maxWidth / img.width);
+        const maxDim = 720;
+        const scale = Math.min(1, maxDim / img.width, maxDim / img.height);
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(img.width * scale);
         canvas.height = Math.round(img.height * scale);
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          setImageUrl(canvas.toDataURL('image/jpeg', 0.78));
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
+          const approxBytes = Math.round((dataUrl.length * 3) / 4);
+          setCompressedSizeKb(Math.max(1, Math.round(approxBytes / 1024)));
+          setImageUrl(dataUrl);
         } else {
+          setCompressedSizeKb(Math.max(1, Math.round(file.size / 1024)));
           setImageUrl(reader.result as string);
         }
       };
@@ -82,6 +105,22 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
       );
       return;
     }
+    if (pricingMode === 'deposit_only' && (Number(depositBdt) || 0) <= 0) {
+      setError(
+        lang === 'bn'
+          ? 'ফ্রি + জামানত মোডের জন্য ফেরতযোগ্য জামানতের পরিমাণ (টাকা) দিন।'
+          : 'Please enter a refundable deposit amount greater than 0.'
+      );
+      return;
+    }
+    if (pricingMode === 'micro_fee' && (Number(feeBdt) || 0) <= 0) {
+      setError(
+        lang === 'bn'
+          ? 'স্বল্প ভাড়া মোডের জন্য ভাড়ার পরিমাণ (টাকা) দেওয়া বাধ্যতামূলক।'
+          : 'Please enter a micro-fee amount greater than 0.'
+      );
+      return;
+    }
     if (description.trim().length < 5) {
       setError(
         lang === 'bn'
@@ -101,14 +140,14 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
     setError('');
 
     const newItem: ShareItem = {
-      id: `item-${Date.now()}`,
+      id: initialItem?.id ?? `item-${Date.now()}`,
       title: title.trim(),
       titleBn: title.trim(),
       category,
-      description: description.trim() || 'Well-maintained neighborhood item ready to share.',
-      ownerId: user.id,
-      ownerName: user.name,
-      ownerTrustScore: user.trustScore,
+      description: description.trim(),
+      ownerId: initialItem?.ownerId ?? user.id,
+      ownerName: initialItem?.ownerName ?? user.name,
+      ownerTrustScore: initialItem?.ownerTrustScore ?? user.trustScore,
       neighborhood: itemArea || user.neighborhood,
       lat: itemCoords.lat,
       lon: itemCoords.lon,
@@ -120,14 +159,20 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
       maxDurationHours: Number(maxDurationHours) || 24,
       zeroDepositForTier3,
       minRequiredTier,
-      co2SavedKg: Math.max(3, Math.round((Number(replacementValueBdt) / 500) * 10) / 10),
-      status: 'available',
-      conditionNotes: 'Checked and ready for handover.',
-      timesShared: 0,
+      co2SavedKg:
+        initialItem?.co2SavedKg ??
+        Math.max(3, Math.round((Number(replacementValueBdt) / 500) * 10) / 10),
+      status: initialItem?.status ?? 'available',
+      conditionNotes: initialItem?.conditionNotes ?? 'Checked and ready for handover.',
+      timesShared: initialItem?.timesShared ?? 0,
       imageUrl,
     };
 
-    onAdd(newItem);
+    if (isEditing && onUpdate) {
+      onUpdate(newItem);
+    } else {
+      onAdd(newItem);
+    }
     onClose();
   };
 
@@ -141,7 +186,13 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
       <div className="hc-card max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <h2 id="add-item-title" className="text-lg font-bold text-slate-900">
-            {lang === 'bn' ? 'শেয়ারের জন্য নতুন জিনিস যোগ করুন' : 'List an Item for Your Neighborhood'}
+            {isEditing
+              ? lang === 'bn'
+                ? 'জিনিসের তথ্য এডিট করুন'
+                : 'Edit Listed Item'
+              : lang === 'bn'
+                ? 'শেয়ারের জন্য নতুন জিনিস যোগ করুন'
+                : 'List an Item for Your Neighborhood'}
           </h2>
           <button
             type="button"
@@ -188,7 +239,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block font-semibold text-slate-700">
-                {lang === 'bn' ? 'ক্যাটাগরি' : 'Category'}
+                {lang === 'bn' ? 'ক্যাটাগরি *' : 'Category *'}
               </label>
               <select
                 value={category}
@@ -219,7 +270,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
 
           <div>
             <label className="mb-1 block font-semibold text-slate-700">
-              {lang === 'bn' ? 'শেয়ারিং মোড' : 'Sharing Mode'}
+              {lang === 'bn' ? 'শেয়ারিং মোড *' : 'Sharing Mode *'}
             </label>
             <div className="grid grid-cols-3 gap-2 text-xs">
               {(
@@ -249,10 +300,11 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
             {pricingMode !== 'free' && (
               <div>
                 <label className="mb-1 block font-semibold text-slate-700">
-                  {lang === 'bn' ? 'ফেরতযোগ্য জামানত (টাকা)' : 'Refundable Deposit (BDT)'}
+                  {lang === 'bn' ? 'ফেরতযোগ্য জামানত (টাকা) *' : 'Refundable Deposit (BDT) *'}
                 </label>
                 <input
                   type="number"
+                  required
                   min={0}
                   value={depositBdt}
                   onChange={(e) => setDepositBdt(Number(e.target.value))}
@@ -263,11 +315,12 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
             {pricingMode === 'micro_fee' && (
               <div>
                 <label className="mb-1 block font-semibold text-slate-700">
-                  {lang === 'bn' ? 'স্বল্প ভাড়া (টাকা)' : 'Micro-Fee (BDT)'}
+                  {lang === 'bn' ? 'স্বল্প ভাড়া (টাকা) *' : 'Micro-Fee (BDT) *'}
                 </label>
                 <input
                   type="number"
-                  min={0}
+                  required
+                  min={1}
                   value={feeBdt}
                   onChange={(e) => setFeeBdt(Number(e.target.value))}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2"
@@ -279,9 +332,10 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block font-semibold text-slate-700">
-                {lang === 'bn' ? 'সর্বোচ্চ সময়সীমা' : 'Max Duration'}
+                {lang === 'bn' ? 'সর্বোচ্চ সময়সীমা *' : 'Max Duration *'}
               </label>
               <select
+                required
                 value={maxDurationHours}
                 onChange={(e) => setMaxDurationHours(Number(e.target.value))}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2"
@@ -294,9 +348,10 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
             </div>
             <div>
               <label className="mb-1 block font-semibold text-slate-700">
-                {lang === 'bn' ? 'ন্যূনতম Anti-Theft টিয়ার' : 'Anti-Theft Min Tier'}
+                {lang === 'bn' ? 'ন্যূনতম Anti-Theft টিয়ার *' : 'Anti-Theft Min Tier *'}
               </label>
               <select
+                required
                 value={minRequiredTier}
                 onChange={(e) => setMinRequiredTier(Number(e.target.value) as TrustTier)}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2"
@@ -325,15 +380,25 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
               {lang === 'bn' ? 'জিনিসের ছবি আপলোড *' : 'Item Photo *'}
             </label>
             {imageUrl ? (
-              <div className="relative overflow-hidden rounded-xl border border-slate-200">
+              <div className="hc-surface relative flex items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 p-2">
                 <img
                   src={imageUrl}
                   alt="Item preview"
-                  className="h-36 w-full object-cover"
+                  className="max-h-72 w-auto max-w-full rounded-lg object-contain"
                 />
+                {compressedSizeKb !== null && (
+                  <span className="absolute bottom-2 left-2 rounded-lg bg-slate-900/75 px-2 py-0.5 text-[10px] font-semibold text-white">
+                    {lang === 'bn'
+                      ? `কম্প্রেসড: ~${compressedSizeKb} KB`
+                      : `Compressed: ~${compressedSizeKb} KB`}
+                  </span>
+                )}
                 <button
                   type="button"
-                  onClick={() => setImageUrl(undefined)}
+                  onClick={() => {
+                    setImageUrl(undefined);
+                    setCompressedSizeKb(null);
+                  }}
                   className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-lg bg-slate-900/80 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-600"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -390,7 +455,13 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({ user, lang, onClose,
               type="submit"
               className="rounded-xl bg-emerald-600 px-5 py-2 font-semibold text-white hover:bg-emerald-700"
             >
-              {lang === 'bn' ? 'জিনিস প্রকাশ করুন' : 'Publish Item'}
+              {isEditing
+                ? lang === 'bn'
+                  ? 'পরিবর্তন সেভ করুন'
+                  : 'Save Changes'
+                : lang === 'bn'
+                  ? 'জিনিস প্রকাশ করুন'
+                  : 'Publish Item'}
             </button>
           </div>
         </form>

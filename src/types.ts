@@ -31,6 +31,11 @@ export interface UserProfile {
   lon?: number;
   flatAddress: string;
   phone: string;
+  phoneVerified?: boolean;
+  phoneChangeCount?: number;
+  email?: string;
+  nidNumber?: string;
+  inviteCode?: string;
   nidVerified: boolean;
   vouchedByCount: number;
   trustScore: number;
@@ -42,6 +47,7 @@ export interface UserProfile {
   isBlacklisted: boolean;
   isAdmin?: boolean;
   avatarColor: string;
+  avatarUrl?: string;
 }
 
 export interface ShareItem {
@@ -128,7 +134,9 @@ export interface NeedPost {
   authorName: string;
   neighborhood: string;
   title: string;
+  titleBn?: string;
   details: string;
+  detailsBn?: string;
   neededDuration: string;
   urgency: 'urgent' | 'normal';
   status: 'open' | 'fulfilled';

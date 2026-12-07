@@ -1,5 +1,5 @@
 import React from 'react';
-import { Leaf, Lock, MapPin, ShieldAlert, ShieldCheck, User, X } from 'lucide-react';
+import { Leaf, Lock, MapPin, Pencil, ShieldAlert, ShieldCheck, User, X } from 'lucide-react';
 import { translations } from '../i18n';
 import type { Language, ShareItem, UserProfile } from '../types';
 
@@ -11,6 +11,7 @@ interface ItemDetailModalProps {
   lang: Language;
   onClose: () => void;
   onRequestBorrow: (item: ShareItem) => void;
+  onEditItem?: (item: ShareItem) => void;
 }
 
 export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
@@ -21,8 +22,10 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
   lang,
   onClose,
   onRequestBorrow,
+  onEditItem,
 }) => {
   const t = translations[lang];
+  const isOwner = item.ownerId === user.id;
   const isLockedForUser =
     user.tier < item.minRequiredTier || item.replacementValueBdt > user.maxBorrowValueBdt;
 
@@ -79,11 +82,13 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
         </div>
 
         {item.imageUrl && (
-          <img
-            src={item.imageUrl}
-            alt={item.title}
-            className="mt-4 h-52 w-full rounded-xl object-cover"
-          />
+          <div className="hc-surface mt-4 flex items-center justify-center overflow-hidden rounded-xl bg-slate-100 p-2">
+            <img
+              src={item.imageUrl}
+              alt={item.title}
+              className="max-h-72 w-auto max-w-full rounded-lg object-contain"
+            />
+          </div>
         )}
 
         <h2 id="item-detail-title" className="mt-4 text-xl font-extrabold text-slate-900">
@@ -143,35 +148,49 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
             {lang === 'bn' ? 'বন্ধ করুন' : 'Close'}
           </button>
 
-          <button
-            type="button"
-            disabled={item.status !== 'available'}
-            onClick={() => {
-              onClose();
-              onRequestBorrow(item);
-            }}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-5 py-2 text-xs font-bold transition ${
-              item.status !== 'available'
-                ? 'cursor-not-allowed bg-slate-100 text-slate-400'
-                : isLockedForUser
-                  ? 'border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                  : 'bg-emerald-600 text-white hover:bg-emerald-700'
-            }`}
-          >
-            {isLockedForUser && item.status === 'available' ? (
-              <>
-                <Lock className="h-3.5 w-3.5" />
-                {t.lockedAntiTheft}
-              </>
-            ) : item.status === 'overdue' ? (
-              <>
-                <ShieldAlert className="h-3.5 w-3.5" />
-                Overdue
-              </>
-            ) : (
-              t.borrowNow
-            )}
-          </button>
+          {isOwner && onEditItem ? (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onEditItem(item);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2 text-xs font-bold text-white hover:bg-indigo-700"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              {lang === 'bn' ? 'এডিট করুন' : 'Edit Item'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={item.status !== 'available'}
+              onClick={() => {
+                onClose();
+                onRequestBorrow(item);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-5 py-2 text-xs font-bold transition ${
+                item.status !== 'available'
+                  ? 'cursor-not-allowed bg-slate-100 text-slate-400'
+                  : isLockedForUser
+                    ? 'border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                    : 'bg-emerald-600 text-white hover:bg-emerald-700'
+              }`}
+            >
+              {isLockedForUser && item.status === 'available' ? (
+                <>
+                  <Lock className="h-3.5 w-3.5" />
+                  {t.lockedAntiTheft}
+                </>
+              ) : item.status === 'overdue' ? (
+                <>
+                  <ShieldAlert className="h-3.5 w-3.5" />
+                  Overdue
+                </>
+              ) : (
+                t.borrowNow
+              )}
+            </button>
+          )}
         </div>
       </div>
     </div>

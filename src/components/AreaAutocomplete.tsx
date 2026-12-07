@@ -133,7 +133,7 @@ export const AreaAutocomplete: React.FC<AreaAutocompleteProps> = ({
       </div>
 
       {open && (loading || results.length > 0) && (
-        <div className="absolute z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
+        <div className="hc-card absolute z-50 mt-1.5 max-h-56 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
           {loading ? (
             <div className="flex items-center gap-2 px-3 py-2 text-xs text-slate-500">
               <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" />

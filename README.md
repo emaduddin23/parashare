@@ -1,38 +1,75 @@
-# ParaShare — Borrow. Repair. Sustain — Together.
+# পাড়াশেয়ার (ParaShare)
 
-**TechArenaX Vibe Coding Challenge — Season 01**  
-- **Theme:** Theme 02 — Connect Communities  
-- **Categories:** Environment & Responsible Living + Community Support & Collaboration  
+**Hyper-Local Neighborhood Tool Sharing, Repair Hub & Zero-Waste Community Platform**
 
-## Problem & Solution
-Urban households repeatedly buy rarely used items (power drills, ladders, wheelchairs, sewing machines) and discard repairable appliances due to lack of trusted local fixers and fear of theft/non-return when lending to neighbors.
+Built for **TechArenaX Vibe Coding Challenge — Season 01 (Theme 02: Connect Communities)**.
 
-**ParaShare** is a hyper-local neighborhood sharing, repair, and zero-waste web application with a built-in **5-Layer Anti-Theft & Return Protection System**.
+ParaShare enables neighbors in Bangladesh to safely lend and borrow rarely used tools, medical gear, and household items instead of buying duplicates—backed by a **5-layer Anti-Theft & Trust System**, **Verified Local Repair Hub**, **Community Need Board**, and **Live Eco-Impact Tracking**.
 
-## Implemented Features (100% Functional)
-1. **Landing Page & Hybrid Neighbor Auth:**
-   - **1-Click Quick Demo Entry** for judges (Tier 3 Trusted Neighbor or Tier 1 New Neighbor)
-   - **Sign In** with demo credentials (`+880 1711-000111` / `demo1234` for Tier 3, or `+880 1819-000222` / `demo1234` for Tier 1)
-   - **Neighbor Registration** with Area, Flat Address, NID Last 4 Digits, and Neighbor Invite/Vouch Code
-2. **Neighborhood Borrow & Share Hub (with Area Proximity):** Search, category/area filtering (automatically shows your selected area first + nearby neighborhoods sorted by km), hourly/daily duration picker, 3 sharing modes (Free Share, Free + Refundable Deposit, Micro-Fee), and Add New Item modal.
-3. **5-Layer Anti-Theft & Return Protection:**
-   - NID & Address verification + Neighbor Vouching badges
-   - Tiered Borrowing Limits (Tier 1 New Neighbors are automatically blocked from high-value items)
-   - Refundable Escrow Deposit (with Tier 3 Zero-Deposit privilege)
-   - 4-Digit Handover OTP + Condition Checklist verification
-   - Overdue escalation, 1-click reminder, Non-Return/Theft flagging, and downloadable Digital Handover Proof
-4. **Repair Hub:** Verified neighborhood fixers directory with ratings, starting fees, and repair booking modal.
-5. **Community Need Board:** Post urgent/normal needs and let neighbors fulfill them with one click.
-6. **Eco-Impact Dashboard:** Real-time calculation of BDT saved, CO2 prevented, shares by category, and top contributors leaderboard.
-7. **Accessibility & Judge Demo Experience:** English / বাংলা toggle, High-Contrast mode, 1-click Demo Neighbor Switcher, and Demo Reset.
+---
 
-## Running Locally
-```bash
-npm install
-npm run dev
-```
+## Key Features
 
-## Production Build
-```bash
-npm run build
-```
+- **Bilingual Experience (বাংলা + EN) & Dark Mode:** Defaults to Bengali (`bn`) with instant `EN` switching and Dark Mode support.
+- **Guest Privacy & Role-Gated Actions:**
+  - Guests can browse public listings, repairers, open needs, and **area-level** eco-impact stats.
+  - Private data (neighbor contributor leaderboard, repair booking history, fulfilled lender names) stays hidden from guests; interactive actions prompt Sign In / Registration.
+- **Borrow & Share (`ধার ও শেয়ার`):**
+  - OpenStreetMap Nominatim + GPS location search (`AreaAutocomplete`) with nearby-area Haversine distance sorting.
+  - Smart Tool Match assistant and required photo upload for listed items.
+- **Dedicated User Panel (`আমার প্যানেল`):**
+  - **Incoming Requests:** Approve neighbor requests, verify **4-digit Handover OTP** with condition checklist, confirm returns, send overdue reminders, or report non-return.
+  - **My Created Posts:** View items, need posts, and repair bookings created by you (synced live to the public landing page).
+  - **Alerts & Trust:** Active notifications for borrow requests, pickup OTPs, and Need Board offers, plus **Browser Push (`Notification API`)** and **Serverless SMS (`/api/notify`)** controls.
+- **Repair Hub (`রিপেয়ার হাব`):** Browse verified local fixers and book repair slots with full Bengali/English support.
+- **Need Board (`প্রয়োজন বোর্ড`):** Post urgent or general neighborhood needs when an item isn't listed yet; neighbors can click **আমি দিতে পারব (I Can Lend)** to fulfill it.
+- **5-Layer Anti-Theft & Trust Architecture:**
+  1. Full Bangladesh NID validation (10, 13, or 17 digits)
+  2. Firebase Phone OTP verification (`src/firebase.ts`)
+  3. Trust Tiers (`Tier 1–3`) & Escrow deposit rules
+  4. 4-digit Handover OTP + condition checklist
+  5. Permanent Blacklist & Admin Panel moderation
+- **Live Notion Database Sync (`api/notion.ts`):** Syncs items, neighbors, borrow requests, and need posts to Notion and verifies registered phone numbers against Notion on Sign In.
+
+---
+
+## Tech Stack
+
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons
+- **Auth & Location:** Firebase Phone Auth, OpenStreetMap Nominatim + Browser Geolocation
+- **Backend / Serverless:** Vercel Serverless Functions (`api/notion.ts`, `api/notify.ts`) + Vite dev middleware (`vite.config.ts`)
+
+---
+
+## Local Setup
+
+1. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+
+2. **Configure environment variables:**
+   Copy `.env.example` to `.env.local` and fill in your credentials:
+   ```bash
+   cp .env.example .env.local
+   ```
+   - `NOTION_TOKEN` and `NOTION_DB_*` for live Notion database sync
+   - *(Optional)* `SMS_GATEWAY_URL` and `SMS_API_KEY` for live carrier SMS alerts via `/api/notify` (runs in simulated mode locally when unset)
+
+3. **Run development server:**
+   ```bash
+   npm run dev
+   ```
+
+4. **Typecheck & production build:**
+   ```bash
+   npx tsc --noEmit && npm run build
+   ```
+
+---
+
+## Quick Demo Sign-In
+
+Use the built-in dummy user quick-fill buttons on the Sign In modal or enter:
+- **Nusrat Jahan (Tier 3):** `+880 1711-000111` / `demo1234`
+- **Tanvir Ahmed (Tier 1):** `+880 1819-000222` / `demo1234`

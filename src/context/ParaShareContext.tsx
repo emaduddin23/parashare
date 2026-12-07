@@ -15,8 +15,10 @@ import type {
   ShareItem,
   UserProfile,
 } from '../types';
+import { sendMobileAlert } from '../utils/mobileNotify';
+import { syncToNotion } from '../utils/notionSync';
 
-const STORAGE_KEY = 'parashare_state_v3';
+const STORAGE_KEY = 'parashare_state_v4';
 
 interface PersistedState {
   users: UserProfile[];
@@ -52,22 +54,40 @@ interface ParaShareContextValue {
   users: UserProfile[];
   activeUser: UserProfile;
   isAuthenticated: boolean;
+  showAuthModal: boolean;
+  setShowAuthModal: React.Dispatch<React.SetStateAction<boolean>>;
+  requireAuth: (action: () => void) => void;
   items: ShareItem[];
   requests: BorrowRequest[];
   repairBookings: RepairBooking[];
   needs: NeedPost[];
   lang: Language;
   highContrast: boolean;
+  isLoading: boolean;
   toast: string | null;
   actionRequiredCount: number;
+  smsAlertsEnabled: boolean;
+  setSmsAlertsEnabled: React.Dispatch<React.SetStateAction<boolean>>;
+  sendTestMobileAlert: () => Promise<void>;
   setLang: React.Dispatch<React.SetStateAction<Language>>;
   setHighContrast: React.Dispatch<React.SetStateAction<boolean>>;
+  triggerLoader: (ms?: number) => void;
   notify: (msg: string) => void;
   loginUser: (userId: string) => void;
   registerUser: (newUser: UserProfile) => void;
+  updateProfile: (updates: {
+    name: string;
+    phone: string;
+    phoneVerified?: boolean;
+    email?: string;
+    neighborhood: string;
+    flatAddress: string;
+    avatarUrl?: string;
+  }) => void;
   logout: () => void;
   resetDemo: () => void;
   addItem: (item: ShareItem) => void;
+  updateItem: (item: ShareItem) => void;
   createBorrowRequest: (
     item: ShareItem,
     durationHours: number,
@@ -103,13 +123,16 @@ export const ParaShareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(
     Boolean(initial.isAuthenticated)
   );
+  const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
   const [items, setItems] = useState<ShareItem[]>(initial.items);
   const [requests, setRequests] = useState<BorrowRequest[]>(initial.requests);
   const [repairBookings, setRepairBookings] = useState<RepairBooking[]>(initial.repairBookings);
   const [needs, setNeeds] = useState<NeedPost[]>(initial.needs);
   const [lang, setLang] = useState<Language>('bn');
   const [highContrast, setHighContrast] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [smsAlertsEnabled, setSmsAlertsEnabled] = useState<boolean>(true);
 
   const activeUser = users.find((u) => u.id === activeUserId) ?? users[0];
 
@@ -138,6 +161,13 @@ export const ParaShareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   }, [highContrast]);
 
+  const triggerLoader = (ms = 280) => {
+    setIsLoading(true);
+    window.setTimeout(() => {
+      setIsLoading(false);
+    }, ms);
+  };
+
   const notify = (msg: string) => {
     setToast(msg);
     window.setTimeout(() => {
@@ -145,26 +175,96 @@ export const ParaShareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }, 4000);
   };
 
-  const actionRequiredCount = useMemo(
-    () =>
-      requests.filter(
-        (r) => r.status === 'pending' || r.status === 'approved' || r.status === 'overdue'
-      ).length,
-    [requests]
-  );
+  const actionRequiredCount = useMemo(() => {
+    const reqCount = requests.filter(
+      (r) =>
+        (r.lenderId === activeUserId &&
+          (r.status === 'pending' || r.status === 'approved' || r.status === 'overdue')) ||
+        (r.borrowerId === activeUserId && r.status === 'approved')
+    ).length;
+    const needCount = needs.filter(
+      (n) => n.authorId === activeUserId && n.status === 'fulfilled'
+    ).length;
+    return reqCount + needCount;
+  }, [requests, needs, activeUserId]);
 
   const loginUser = (userId: string) => {
+    triggerLoader(300);
     setActiveUserId(userId);
     setIsAuthenticated(true);
+    setShowAuthModal(false);
     const u = users.find((x) => x.id === userId);
     if (u) notify(`Welcome back, ${u.name}!`);
   };
 
   const registerUser = (newUser: UserProfile) => {
+    triggerLoader(300);
     setUsers((prev) => [...prev, newUser]);
     setActiveUserId(newUser.id);
     setIsAuthenticated(true);
+    setShowAuthModal(false);
+    void syncToNotion('create_user', newUser as unknown as Record<string, unknown>);
     notify(`Verified & registered as Tier 1 Neighbor in ${newUser.neighborhood}!`);
+  };
+
+  const requireAuth = (action: () => void) => {
+    if (!isAuthenticated) {
+      setShowAuthModal(true);
+      notify(
+        lang === 'bn'
+          ? 'এই কাজটি করতে অনুগ্রহ করে সাইন ইন বা রেজিস্টার করুন।'
+          : 'Please Sign In or Register to continue.'
+      );
+      return;
+    }
+    action();
+  };
+
+  const updateProfile = (updates: {
+    name: string;
+    phone: string;
+    phoneVerified?: boolean;
+    email?: string;
+    neighborhood: string;
+    flatAddress: string;
+    avatarUrl?: string;
+  }) => {
+    const phoneChanged = updates.phone !== activeUser.phone;
+    const currentChanges = activeUser.phoneChangeCount ?? 0;
+    if (phoneChanged && currentChanges >= 3) {
+      notify(
+        lang === 'bn'
+          ? 'নিরাপত্তার কারণে ফোন নম্বর সর্বোচ্চ ৩ বার পরিবর্তন করা যায়।'
+          : 'Phone number can only be changed up to 3 times.'
+      );
+      return;
+    }
+
+    setUsers((prev) =>
+      prev.map((u) =>
+        u.id === activeUser.id
+          ? {
+              ...u,
+              name: updates.name,
+              nameBn: updates.name,
+              phone: updates.phone,
+              phoneVerified: phoneChanged
+                ? updates.phoneVerified ?? true
+                : u.phoneVerified ?? true,
+              phoneChangeCount: phoneChanged ? currentChanges + 1 : currentChanges,
+              email: updates.email,
+              neighborhood: updates.neighborhood,
+              flatAddress: updates.flatAddress,
+              avatarUrl: updates.avatarUrl,
+            }
+          : u
+      )
+    );
+    notify(
+      lang === 'bn'
+        ? '✓ আপনার প্রোফাইল তথ্য সফলভাবে আপডেট করা হয়েছে!'
+        : '✓ Profile updated successfully!'
+    );
   };
 
   const logout = () => setIsAuthenticated(false);
@@ -182,7 +282,21 @@ export const ParaShareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const addItem = (newItem: ShareItem) => {
     setItems((prev) => [newItem, ...prev]);
-    notify(`"${newItem.title}" listed in ${newItem.neighborhood}!`);
+    void syncToNotion('create_item', newItem as unknown as Record<string, unknown>);
+    notify(
+      lang === 'bn'
+        ? `✓ "${newItem.title}" (${newItem.neighborhood}) সফলভাবে যোগ করা হয়েছে!`
+        : `✓ "${newItem.title}" listed in ${newItem.neighborhood}!`
+    );
+  };
+
+  const updateItem = (updatedItem: ShareItem) => {
+    setItems((prev) => prev.map((it) => (it.id === updatedItem.id ? updatedItem : it)));
+    notify(
+      lang === 'bn'
+        ? `✓ "${updatedItem.title}"-এর তথ্য সফলভাবে আপডেট করা হয়েছে!`
+        : `✓ Updated "${updatedItem.title}" successfully!`
+    );
   };
 
   const createBorrowRequest = (
@@ -226,13 +340,39 @@ export const ParaShareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setItems((prev) =>
       prev.map((it) => (it.id === target.id ? { ...it, status: 'reserved' } : it))
     );
+    void syncToNotion('create_request', newReq as unknown as Record<string, unknown>);
+    const lender = users.find((u) => u.id === target.ownerId);
+    void sendMobileAlert({
+      toPhone: lender?.phone,
+      title: lang === 'bn' ? 'ParaShare: নতুন ধার রিকোয়েস্ট' : 'ParaShare: New Borrow Request',
+      body:
+        lang === 'bn'
+          ? `${activeUser.name} আপনার "${target.title}" ধার চেয়েছেন (${durationHours} ঘণ্টা)।`
+          : `${activeUser.name} requested "${target.title}" for ${durationHours}h.`,
+      type: 'borrow_request',
+      smsEnabled: smsAlertsEnabled,
+    });
     notify(`Borrow request sent for "${target.title}"!`);
   };
 
   const approveRequest = (reqId: string) => {
+    const req = requests.find((r) => r.id === reqId);
     setRequests((prev) =>
       prev.map((r) => (r.id === reqId ? { ...r, status: 'approved' } : r))
     );
+    if (req) {
+      const borrower = users.find((u) => u.id === req.borrowerId);
+      void sendMobileAlert({
+        toPhone: borrower?.phone,
+        title: lang === 'bn' ? 'ParaShare: রিকোয়েস্ট অ্যাপ্রুভড' : 'ParaShare: Request Approved',
+        body:
+          lang === 'bn'
+            ? `"${req.itemTitle}" অ্যাপ্রুভ হয়েছে! পিকআপ OTP: ${req.handoverOtp}`
+            : `"${req.itemTitle}" approved! Pickup OTP: ${req.handoverOtp}`,
+        type: 'request_approved',
+        smsEnabled: smsAlertsEnabled,
+      });
+    }
     notify('Request approved! 4-Digit Handover OTP is ready.');
   };
 
@@ -322,16 +462,49 @@ export const ParaShareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const addNeed = (post: NeedPost) => {
     setNeeds((prev) => [post, ...prev]);
+    void syncToNotion('create_need', { ...post, type: 'Need Request' });
     notify('Your neighborhood need has been posted!');
   };
 
   const fulfillNeed = (needId: string) => {
+    const targetNeed = needs.find((n) => n.id === needId);
     setNeeds((prev) =>
       prev.map((n) =>
         n.id === needId ? { ...n, status: 'fulfilled', fulfilledBy: activeUser.name } : n
       )
     );
+    if (targetNeed) {
+      const author = users.find((u) => u.id === targetNeed.authorId);
+      void sendMobileAlert({
+        toPhone: author?.phone,
+        title: lang === 'bn' ? 'ParaShare: প্রয়োজন বোর্ড আপডেট' : 'ParaShare: Need Fulfilled',
+        body:
+          lang === 'bn'
+            ? `${activeUser.name} আপনার "${targetNeed.title}" দিতে চেয়েছেন।`
+            : `${activeUser.name} offered to lend "${targetNeed.title}".`,
+        type: 'need_fulfilled',
+        smsEnabled: smsAlertsEnabled,
+      });
+    }
     notify('Thank you! Neighbor notified that you can lend this item.');
+  };
+
+  const sendTestMobileAlert = async () => {
+    const result = await sendMobileAlert({
+      toPhone: activeUser.phone,
+      title: lang === 'bn' ? 'ParaShare টেস্ট অ্যালার্ট' : 'ParaShare Test Alert',
+      body:
+        lang === 'bn'
+          ? `আপনার নম্বর (${activeUser.phone})-এ মোবাইল ও পুশ নোটিফিকেশন সক্রিয় আছে!`
+          : `Mobile & push alerts are active for ${activeUser.phone}!`,
+      type: 'test',
+      smsEnabled: smsAlertsEnabled,
+    });
+    notify(
+      lang === 'bn'
+        ? `✓ টেস্ট অ্যালার্ট পাঠানো হয়েছে (Push: ${result.pushSent ? 'হ্যাঁ' : 'অনুমতি নেই'}, SMS: ${result.smsMode})`
+        : `✓ Test alert sent (Push: ${result.pushSent ? 'Yes' : 'Off'}, SMS: ${result.smsMode})`
+    );
   };
 
   const adminToggleBlacklist = (userId: string) => {
@@ -375,22 +548,32 @@ export const ParaShareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         users,
         activeUser,
         isAuthenticated,
+        showAuthModal,
+        setShowAuthModal,
+        requireAuth,
         items,
         requests,
         repairBookings,
         needs,
         lang,
         highContrast,
+        isLoading,
         toast,
         actionRequiredCount,
+        smsAlertsEnabled,
+        setSmsAlertsEnabled,
+        sendTestMobileAlert,
         setLang,
         setHighContrast,
+        triggerLoader,
         notify,
         loginUser,
         registerUser,
+        updateProfile,
         logout,
         resetDemo,
         addItem,
+        updateItem,
         createBorrowRequest,
         approveRequest,
         verifyHandoverOtp,

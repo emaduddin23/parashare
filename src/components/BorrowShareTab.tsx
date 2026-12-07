@@ -1,5 +1,17 @@
 import React, { useMemo, useState } from 'react';
-import { Lock, MapPin, Search, ShieldAlert } from 'lucide-react';
+import {
+  BookOpen,
+  Cpu,
+  HeartPulse,
+  Home,
+  Lock,
+  MapPin,
+  Search,
+  ShieldAlert,
+  Tent,
+  Wrench,
+} from 'lucide-react';
+import { useParaShare } from '../context/ParaShareContext';
 import { AREA_COORDS } from '../data/demoData';
 import { translations } from '../i18n';
 import type { ItemCategory, Language, ShareItem, UserProfile } from '../types';
@@ -12,15 +24,30 @@ interface BorrowShareTabProps {
   activeUser: UserProfile;
   lang: Language;
   onRequestBorrow: (item: ShareItem) => void;
+  onEditItem: (item: ShareItem) => void;
 }
+
+const CATEGORY_VISUAL: Record<
+  ItemCategory,
+  { icon: React.FC<{ className?: string }>; bg: string; iconColor: string }
+> = {
+  Tools: { icon: Wrench, bg: 'from-sky-50 to-indigo-50', iconColor: 'text-indigo-500' },
+  Medical: { icon: HeartPulse, bg: 'from-rose-50 to-orange-50', iconColor: 'text-rose-500' },
+  'Home & Garden': { icon: Home, bg: 'from-emerald-50 to-teal-50', iconColor: 'text-emerald-600' },
+  Electronics: { icon: Cpu, bg: 'from-purple-50 to-indigo-50', iconColor: 'text-purple-500' },
+  'Books & Study': { icon: BookOpen, bg: 'from-amber-50 to-yellow-50', iconColor: 'text-amber-600' },
+  'Event Gear': { icon: Tent, bg: 'from-teal-50 to-cyan-50', iconColor: 'text-teal-600' },
+};
 
 export const BorrowShareTab: React.FC<BorrowShareTabProps> = ({
   items,
   activeUser,
   lang,
   onRequestBorrow,
+  onEditItem,
 }) => {
   const t = translations[lang];
+  const { triggerLoader } = useParaShare();
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'All' | ItemCategory>('All');
   const [areaFilter, setAreaFilter] = useState<string>('All');
@@ -31,6 +58,11 @@ export const BorrowShareTab: React.FC<BorrowShareTabProps> = ({
     distanceKm: number | null;
     isExactArea: boolean;
   } | null>(null);
+
+  const handleToggleAvailableOnly = (checked: boolean) => {
+    triggerLoader(250);
+    setAvailableOnly(checked);
+  };
 
   const filteredItems = useMemo(() => {
     const selectedCoords =
@@ -89,8 +121,31 @@ export const BorrowShareTab: React.FC<BorrowShareTabProps> = ({
 
   return (
     <div className="space-y-5">
+      {/* Modern Community Hero Strip */}
+      <div className="hc-card flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200/70 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 px-5 py-4 text-white shadow-sm">
+        <div>
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold">
+            <span className="h-2 w-2 rounded-full bg-emerald-300" />
+            {lang === 'bn' ? 'এলাকাভিত্তিক নিরাপদ শেয়ারিং নেটওয়ার্ক' : 'Verified Neighborhood Sharing'}
+          </div>
+          <h2 className="mt-1.5 text-base font-extrabold sm:text-lg">
+            {lang === 'bn'
+              ? 'কেনার আগে প্রতিবেশীর কাছ থেকে ধার নিন — টাকা ও পরিবেশ বাঁচান'
+              : 'Borrow From Neighbors Before Buying — Save Money & Planet'}
+          </h2>
+        </div>
+        <div className="flex items-center gap-2 text-[11px] font-bold">
+          <span className="rounded-xl bg-white/15 px-3 py-1.5">
+            {lang === 'bn' ? `মোট আইটেম: ${items.length}` : `${items.length} Items`}
+          </span>
+          <span className="rounded-xl bg-white/15 px-3 py-1.5">
+            {lang === 'bn' ? '৫-স্তরের Anti-Theft' : '5-Layer Anti-Theft'}
+          </span>
+        </div>
+      </div>
+
       {/* Search & Filters */}
-      <div className="hc-card flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5">
+      <div className="hc-card flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs">
         <div className="relative min-w-[220px] flex-1">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input
@@ -104,7 +159,10 @@ export const BorrowShareTab: React.FC<BorrowShareTabProps> = ({
 
         <select
           value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value as 'All' | ItemCategory)}
+          onChange={(e) => {
+            triggerLoader(220);
+            setCategoryFilter(e.target.value as 'All' | ItemCategory);
+          }}
           className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700"
         >
           <option value="All">{t.allCategories}</option>
@@ -122,6 +180,7 @@ export const BorrowShareTab: React.FC<BorrowShareTabProps> = ({
           allowClear
           className="min-w-[210px]"
           onSelect={(loc) => {
+            triggerLoader(250);
             setAreaFilter(loc.name);
             setAreaCoords({ lat: loc.lat, lon: loc.lon });
           }}
@@ -135,7 +194,7 @@ export const BorrowShareTab: React.FC<BorrowShareTabProps> = ({
           <input
             type="checkbox"
             checked={availableOnly}
-            onChange={(e) => setAvailableOnly(e.target.checked)}
+            onChange={(e) => handleToggleAvailableOnly(e.target.checked)}
             className="rounded text-emerald-600"
           />
           {t.availableOnly}
@@ -178,14 +237,31 @@ export const BorrowShareTab: React.FC<BorrowShareTabProps> = ({
               className="hc-card smooth-card flex cursor-pointer flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs hover:border-emerald-200 hover:shadow-md"
             >
               <div>
-                {item.imageUrl && (
-                  <img
-                    src={item.imageUrl}
-                    alt={item.title}
-                    loading="lazy"
-                    decoding="async"
-                    className="mb-3 h-40 w-full rounded-xl object-cover"
-                  />
+                {item.imageUrl ? (
+                  <div className="hc-surface mb-3 flex h-44 items-center justify-center overflow-hidden rounded-xl bg-slate-100 p-1.5">
+                    <img
+                      src={item.imageUrl}
+                      alt={item.title}
+                      loading="lazy"
+                      decoding="async"
+                      className="max-h-full w-auto max-w-full rounded-lg object-contain"
+                    />
+                  </div>
+                ) : (
+                  (() => {
+                    const visual = CATEGORY_VISUAL[item.category];
+                    const CatIcon = visual.icon;
+                    return (
+                      <div
+                        className={`hc-surface mb-3 flex h-44 flex-col items-center justify-center rounded-xl bg-gradient-to-br ${visual.bg} p-4`}
+                      >
+                        <CatIcon className={`h-11 w-11 ${visual.iconColor} opacity-85`} />
+                        <span className="mt-2 text-[11px] font-semibold text-slate-500">
+                          {item.category}
+                        </span>
+                      </div>
+                    );
+                  })()
                 )}
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -298,6 +374,21 @@ export const BorrowShareTab: React.FC<BorrowShareTabProps> = ({
         })}
       </div>
 
+      {filteredItems.length === 0 && (
+        <div className="hc-card rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+          <p className="text-sm font-bold text-slate-700">
+            {lang === 'bn'
+              ? 'এই সার্চ বা এলাকায় কোনো জিনিস পাওয়া যায়নি।'
+              : 'No items match your current search or area filter.'}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            {lang === 'bn'
+              ? 'অন্য ক্যাটাগরি বা এলাকা দিয়ে চেষ্টা করুন, অথবা প্রয়োজন বোর্ডে পোস্ট করুন।'
+              : 'Try another category/area or post a request on the Need Board.'}
+          </p>
+        </div>
+      )}
+
       {detailEntry && (
         <ItemDetailModal
           item={detailEntry.item}
@@ -307,6 +398,7 @@ export const BorrowShareTab: React.FC<BorrowShareTabProps> = ({
           lang={lang}
           onClose={() => setDetailEntry(null)}
           onRequestBorrow={onRequestBorrow}
+          onEditItem={onEditItem}
         />
       )}
     </div>

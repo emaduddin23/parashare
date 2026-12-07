@@ -11,12 +11,20 @@ interface SmartMatchModalProps {
   onGoToRepair: () => void;
 }
 
-const PRESET_TASKS = [
+const PRESET_TASKS_EN = [
   'Hang a wall photo frame or shelf',
   'Clean ceiling fan or AC filter',
   'Fix loose headphone or charger wire',
   'Need temporary wheelchair for elder',
   'Sewing curtain or cloth alteration',
+];
+
+const PRESET_TASKS_BN = [
+  'দেয়ালে ফ্রেম বা শেলফ লাগাবো (drill)',
+  'সিলিং ফ্যান বা এসি ফিল্টার পরিষ্কার (ladder)',
+  'হেডফোন বা চার্জারের তার জোড়া লাগানো (wire)',
+  'বয়স্কদের জন্য সাময়িক হুইলচেয়ার (wheelchair)',
+  'পর্দা বা কাপড় সেলাই করা (sew)',
 ];
 
 export const SmartMatchModal: React.FC<SmartMatchModalProps> = ({
@@ -27,40 +35,82 @@ export const SmartMatchModal: React.FC<SmartMatchModalProps> = ({
   onSelectItem,
   onGoToRepair,
 }) => {
-  const [query, setQuery] = useState(PRESET_TASKS[0]);
+  const presets = lang === 'bn' ? PRESET_TASKS_BN : PRESET_TASKS_EN;
+  const [query, setQuery] = useState(presets[0]);
 
   const matches = useMemo(() => {
-    const q = query.toLowerCase();
+    const q = query.trim().toLowerCase();
+    const tokens = q.split(/\s+/).filter((t) => t.length >= 2);
+
+    const hasAny = (keywords: string[]) => keywords.some((kw) => q.includes(kw));
+
+    const wantTools = hasAny([
+      'frame', 'shelf', 'wall', 'drill', 'wrench', 'screw', 'hole',
+      'ড্রিল', 'ফ্রেম', 'দেয়াল', 'শেলফ', 'স্ক্রু', 'রেঞ্চ', 'টুল',
+    ]);
+    const wantLadder = hasAny([
+      'fan', 'ac', 'ceiling', 'ladder', 'paint', 'clean',
+      'মই', 'ল্যাডার', 'ফ্যান', 'এসি', 'সিলিং', 'পরিষ্কার',
+    ]);
+    const wantElectronics = hasAny([
+      'wire', 'headphone', 'charger', 'solder', 'multimeter', 'fix', 'electric',
+      'তার', 'হেডফোন', 'চার্জার', 'সোল্ডার', 'মাল্টিমিটার', 'নষ্ট', 'জোড়া',
+    ]);
+    const wantMedical = hasAny([
+      'wheelchair', 'elder', 'medical', 'patient', 'old',
+      'হুইলচেয়ার', 'বয়স্ক', 'রোগী', 'মেডিকেল', 'অসুস্থ',
+    ]);
+    const wantSewing = hasAny([
+      'sew', 'sewing', 'cloth', 'curtain', 'stitch', 'tailor',
+      'সেলাই', 'কাপড়', 'পর্দা', 'মেশিন',
+    ]);
+    const wantBooks = hasAny([
+      'book', 'study', 'exam', 'ssc', 'hsc', 'admission', 'read',
+      'বই', 'পড়া', 'পরীক্ষা', 'ভর্তি',
+    ]);
+    const wantTent = hasAny([
+      'tent', 'camp', 'camping', 'trip', 'outdoor',
+      'টেন্ট', 'তাঁবু', 'ক্যাম্প', 'ভ্রমণ',
+    ]);
+
     const matchedItems = items.filter((item) => {
-      const hay = `${item.title} ${item.description} ${item.category}`.toLowerCase();
-      if (q.includes('frame') || q.includes('shelf') || q.includes('wall') || q.includes('drill')) {
-        return hay.includes('drill') || hay.includes('wrench') || item.category === 'Tools';
+      const hay = `${item.title} ${item.titleBn} ${item.description} ${item.category}`.toLowerCase();
+      if (wantTools && (hay.includes('drill') || hay.includes('wrench') || item.category === 'Tools')) {
+        return true;
       }
-      if (q.includes('fan') || q.includes('ac') || q.includes('ceiling') || q.includes('ladder')) {
-        return hay.includes('ladder') || hay.includes('tools');
+      if (wantLadder && (hay.includes('ladder') || item.category === 'Tools')) {
+        return true;
       }
-      if (q.includes('wire') || q.includes('headphone') || q.includes('solder') || q.includes('fix')) {
-        return hay.includes('multimeter') || hay.includes('solder') || hay.includes('wrench');
+      if (wantElectronics && (hay.includes('multimeter') || hay.includes('solder') || item.category === 'Electronics')) {
+        return true;
       }
-      if (q.includes('wheelchair') || q.includes('elder') || q.includes('medical')) {
-        return item.category === 'Medical';
+      if (wantMedical && item.category === 'Medical') {
+        return true;
       }
-      if (q.includes('sew') || q.includes('cloth') || q.includes('curtain')) {
-        return hay.includes('sewing');
+      if (wantSewing && (hay.includes('sewing') || hay.includes('সেলাই'))) {
+        return true;
       }
-      return hay.includes(q.split(' ')[0] || '');
+      if (wantBooks && item.category === 'Books & Study') {
+        return true;
+      }
+      if (wantTent && item.category === 'Event Gear') {
+        return true;
+      }
+      return tokens.some((tok) => hay.includes(tok));
     });
 
     const matchedRepairers = repairers.filter((r) => {
-      const hay = `${r.specialty} ${r.name}`.toLowerCase();
-      if (q.includes('fan') || q.includes('wire') || q.includes('fix') || q.includes('sew')) {
+      const hay = `${r.specialty} ${r.specialtyBn} ${r.name}`.toLowerCase();
+      if (wantLadder || wantElectronics || wantSewing || hasAny(['pipe', 'plumb', 'পাইপ', 'মিস্ত্রি', 'রিপেয়ার', 'repair', 'cycle', 'সাইকেল'])) {
+        if (hasAny(['pipe', 'plumb', 'পাইপ', 'কাঠ'])) return hay.includes('plumb') || hay.includes('carpentry');
+        if (hasAny(['cycle', 'সাইকেল', 'wheelchair', 'হুইলচেয়ার'])) return hay.includes('bicycle') || hay.includes('welding');
         return hay.includes('electrical') || hay.includes('appliance');
       }
-      return false;
+      return tokens.some((tok) => hay.includes(tok));
     });
 
     return {
-      items: matchedItems.slice(0, 3),
+      items: matchedItems.slice(0, 4),
       repairers: matchedRepairers.slice(0, 2),
     };
   }, [query, items, repairers]);
@@ -104,12 +154,12 @@ export const SmartMatchModal: React.FC<SmartMatchModalProps> = ({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Describe your task..."
+            placeholder={lang === 'bn' ? 'আপনার কাজের ধরন লিখুন...' : 'Describe your task...'}
             className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none"
           />
 
           <div className="flex flex-wrap gap-1.5">
-            {PRESET_TASKS.map((task) => (
+            {presets.map((task) => (
               <button
                 key={task}
                 type="button"
@@ -127,7 +177,9 @@ export const SmartMatchModal: React.FC<SmartMatchModalProps> = ({
 
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Recommended Borrowable Items ({matches.items.length})
+              {lang === 'bn'
+                ? `সাজেস্ট করা জিনিস (${matches.items.length})`
+                : `Recommended Borrowable Items (${matches.items.length})`}
             </h3>
             <div className="mt-2 space-y-2">
               {matches.items.length === 0 ? (

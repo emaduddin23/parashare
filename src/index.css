@@ -3,20 +3,40 @@
 @layer base {
   body {
     font-family: 'Inter', 'Noto Sans Bengali', system-ui, -apple-system, sans-serif;
-    background-color: #f8fafc;
+    background: linear-gradient(180deg, #f0fdf4 0%, #f8fafc 260px, #f8fafc 100%);
     color: #0f172a;
+    min-height: 100vh;
   }
 
   .dark-mode body,
   body.dark-mode {
-    background-color: #0f172a !important;
+    background: #0b1120 !important;
     color: #f1f5f9 !important;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  select {
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 15px 15px;
+    padding-right: 2.35rem !important;
+    cursor: pointer;
+  }
+
+  .dark-mode select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
 }
 
 /* Dark Mode overrides */
 .dark-mode {
-  background-color: #0f172a !important;
+  background: #0b1120 !important;
   color: #f1f5f9 !important;
 }
 
