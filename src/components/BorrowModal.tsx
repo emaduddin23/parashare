@@ -55,7 +55,7 @@ export const BorrowModal: React.FC<BorrowModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="borrow-modal-title"
@@ -129,7 +129,7 @@ export const BorrowModal: React.FC<BorrowModalProps> = ({
                     key={hrs}
                     type="button"
                     onClick={() => setDurationHours(hrs)}
-                    className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                    className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-colors duration-150 ${
                       durationHours === hrs
                         ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
