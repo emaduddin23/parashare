@@ -5,6 +5,7 @@ import { translations } from '../i18n';
 import type { ItemCategory, Language, ShareItem, UserProfile } from '../types';
 import { haversineDistanceKm } from '../utils/locationApi';
 import { AreaAutocomplete } from './AreaAutocomplete';
+import { ItemDetailModal } from './ItemDetailModal';
 
 interface BorrowShareTabProps {
   items: ShareItem[];
@@ -25,6 +26,11 @@ export const BorrowShareTab: React.FC<BorrowShareTabProps> = ({
   const [areaFilter, setAreaFilter] = useState<string>('All');
   const [areaCoords, setAreaCoords] = useState<{ lat: number; lon: number } | null>(null);
   const [availableOnly, setAvailableOnly] = useState<boolean>(false);
+  const [detailEntry, setDetailEntry] = useState<{
+    item: ShareItem;
+    distanceKm: number | null;
+    isExactArea: boolean;
+  } | null>(null);
 
   const filteredItems = useMemo(() => {
     const selectedCoords =
@@ -168,7 +174,8 @@ export const BorrowShareTab: React.FC<BorrowShareTabProps> = ({
           return (
             <article
               key={item.id}
-              className="hc-card smooth-card flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs hover:border-emerald-200 hover:shadow-md"
+              onClick={() => setDetailEntry({ item, distanceKm, isExactArea })}
+              className="hc-card smooth-card flex cursor-pointer flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs hover:border-emerald-200 hover:shadow-md"
             >
               <div>
                 {item.imageUrl && (
@@ -259,7 +266,10 @@ export const BorrowShareTab: React.FC<BorrowShareTabProps> = ({
                 <button
                   type="button"
                   disabled={item.status !== 'available'}
-                  onClick={() => onRequestBorrow(item)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRequestBorrow(item);
+                  }}
                   className={`mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
                     item.status !== 'available'
                       ? 'cursor-not-allowed bg-slate-100 text-slate-400'
@@ -287,6 +297,18 @@ export const BorrowShareTab: React.FC<BorrowShareTabProps> = ({
           );
         })}
       </div>
+
+      {detailEntry && (
+        <ItemDetailModal
+          item={detailEntry.item}
+          user={activeUser}
+          distanceKm={detailEntry.distanceKm}
+          isExactArea={detailEntry.isExactArea}
+          lang={lang}
+          onClose={() => setDetailEntry(null)}
+          onRequestBorrow={onRequestBorrow}
+        />
+      )}
     </div>
   );
 };
